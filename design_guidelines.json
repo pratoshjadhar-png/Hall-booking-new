@@ -1,0 +1,152 @@
+{
+  "project_name": "AISSMS CoE Seminar Hall Booking System",
+  "design_philosophy": {
+    "theme": "Clean Academic Modern",
+    "core_concept": "Authority meets Accessibility. A digital extension of the campus infrastructure.",
+    "emotional_tone": "Professional, Organized, Efficient, Prestigious",
+    "visual_style": "Minimalist with rich academic accents. High readability. Structured grids."
+  },
+  "typography": {
+    "font_family": {
+      "heading": "Playfair Display, serif",
+      "body": "Inter, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "scale": {
+      "h1": "text-4xl md:text-5xl font-bold tracking-tight text-slate-900",
+      "h2": "text-3xl font-semibold tracking-tight text-slate-800",
+      "h3": "text-2xl font-medium text-slate-800",
+      "body_lg": "text-lg leading-relaxed text-slate-600",
+      "body": "text-base leading-normal text-slate-600",
+      "caption": "text-sm text-slate-500",
+      "label": "text-xs font-semibold uppercase tracking-wider text-slate-500"
+    }
+  },
+  "colors": {
+    "theme": "light",
+    "palette": {
+      "primary": {
+        "DEFAULT": "#991B1B",
+        "foreground": "#FFFFFF",
+        "50": "#FEF2F2",
+        "100": "#FEE2E2",
+        "500": "#EF4444",
+        "600": "#DC2626",
+        "700": "#B91C1C",
+        "800": "#991B1B",
+        "900": "#7F1D1D"
+      },
+      "secondary": {
+        "DEFAULT": "#F1F5F9",
+        "foreground": "#0F172A"
+      },
+      "accent": {
+        "DEFAULT": "#F59E0B",
+        "foreground": "#FFFFFF"
+      },
+      "background": "#FAFAFA",
+      "surface": "#FFFFFF",
+      "text": {
+        "primary": "#0F172A",
+        "secondary": "#475569",
+        "muted": "#94A3B8"
+      },
+      "status": {
+        "success": "#10B981",
+        "warning": "#F59E0B",
+        "error": "#EF4444",
+        "info": "#3B82F6"
+      }
+    },
+    "gradients": {
+      "brand": "bg-gradient-to-r from-red-900 to-red-700",
+      "brand_vertical": "bg-gradient-to-b from-red-900 to-red-800",
+      "subtle": "bg-gradient-to-br from-slate-50 to-slate-100",
+      "glass": "bg-white/80 backdrop-blur-md border border-white/20"
+    }
+  },
+  "spacing": {
+    "container_padding": "p-6 md:p-12",
+    "section_gap": "gap-8 md:gap-16",
+    "card_padding": "p-6 md:p-8",
+    "grid_gap": "gap-6"
+  },
+  "layout": {
+    "max_width": "max-w-7xl mx-auto",
+    "grid_system": {
+      "dashboard": "grid grid-cols-1 md:grid-cols-12 gap-6",
+      "booking_form": "grid grid-cols-1 md:grid-cols-2 gap-8",
+      "calendar": "grid grid-cols-7 gap-px bg-slate-200"
+    },
+    "z_index": {
+      "modal": 50,
+      "dropdown": 40,
+      "header": 30,
+      "overlay": 20
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-gradient-to-r from-red-800 to-red-600 text-white shadow-lg hover:shadow-red-500/30 hover:scale-[1.02] transition-all duration-200 rounded-md font-medium px-6 py-2.5",
+      "secondary": "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all duration-200 rounded-md font-medium px-6 py-2.5",
+      "ghost": "text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-md px-4 py-2 transition-colors duration-200",
+      "danger": "bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 rounded-md px-4 py-2 transition-colors duration-200"
+    },
+    "cards": {
+      "base": "bg-white rounded-xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow duration-200",
+      "highlight": "bg-gradient-to-br from-white to-red-50/30 border border-red-100 rounded-xl shadow-sm",
+      "glass": "bg-white/70 backdrop-blur-xl border border-white/40 shadow-lg rounded-2xl"
+    },
+    "inputs": {
+      "base": "flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+      "label": "text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 text-slate-700 mb-2 block"
+    }
+  },
+  "assets": {
+    "images": {
+      "hero_bg": "https://images.pexels.com/photos/269140/pexels-photo-269140.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "campus_life": "https://images.unsplash.com/photo-1742093162117-7c4e94df7cb5?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "building": "https://images.unsplash.com/photo-1770967004881-5e8795cb5fde?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "student": "https://images.unsplash.com/photo-1770102412124-3d01ecc81c81?crop=entropy&cs=srgb&fm=jpg&q=85"
+    },
+    "icons": {
+      "library": "lucide-react",
+      "instructions": "Use Lucide React icons for consistency. Use size={18} or size={20} for standard UI elements."
+    }
+  },
+  "animation": {
+    "transitions": {
+      "default": "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+      "slow": "all 0.5s cubic-bezier(0.4, 0, 0.2, 1)"
+    },
+    "variants": {
+      "fadeIn": {
+        "initial": { "opacity": 0, "y": 10 },
+        "animate": { "opacity": 1, "y": 0 },
+        "exit": { "opacity": 0, "y": -10 }
+      },
+      "slideInRight": {
+        "initial": { "x": 20, "opacity": 0 },
+        "animate": { "x": 0, "opacity": 1 }
+      },
+      "scaleUp": {
+        "initial": { "scale": 0.95, "opacity": 0 },
+        "animate": { "scale": 1, "opacity": 1 }
+      }
+    }
+  },
+  "accessibility": {
+    "contrast_check": "Ensure text over red gradients is always White (#FFFFFF). Text over light backgrounds must be Slate-900 or Slate-700.",
+    "focus_states": "All interactive elements must have a visible focus ring (ring-2 ring-red-500/50).",
+    "aria_labels": "Required for all icon-only buttons."
+  },
+  "universal_guidelines": [
+    "Do not use generic 'Inter' for headings; use 'Playfair Display' via Google Fonts.",
+    "Do not center-align everything. Use left alignment for forms and body text for readability.",
+    "Use 'sonner' for toast notifications.",
+    "Create a 'Layout' component that wraps pages to ensure consistent navigation and footer.",
+    "The admin dashboard should feel denser than the landing page.",
+    "Booking calendar: Green for Available, Red for Booked, Gray for Past.",
+    "Use data-testid attributes for testing."
+  ]
+}
