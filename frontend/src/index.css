@@ -18,33 +18,38 @@ code {
 }
 
 @layer base {
-    :root {
-        --background: 0 0% 98%;
-        --foreground: 222.2 84% 4.9%;
-        --card: 0 0% 100%;
-        --card-foreground: 222.2 84% 4.9%;
-        --popover: 0 0% 100%;
-        --popover-foreground: 222.2 84% 4.9%;
-        --primary: 0 70% 35%;
-        --primary-foreground: 0 0% 98%;
-        --secondary: 210 40% 96.1%;
-        --secondary-foreground: 222.2 47.4% 11.2%;
-        --muted: 210 40% 96.1%;
-        --muted-foreground: 215.4 16.3% 46.9%;
-        --accent: 210 40% 96.1%;
-        --accent-foreground: 222.2 47.4% 11.2%;
-        --destructive: 0 84.2% 60.2%;
-        --destructive-foreground: 210 40% 98%;
-        --border: 214.3 31.8% 91.4%;
-        --input: 214.3 31.8% 91.4%;
-        --ring: 222.2 84% 4.9%;
-        --radius: 0.5rem;
-        --chart-1: 12 76% 61%;
-        --chart-2: 173 58% 39%;
-        --chart-3: 197 37% 24%;
-        --chart-4: 43 74% 66%;
-        --chart-5: 27 87% 67%;
-    }
+:root {
+    --color-primary-red: #C41E24;
+    --color-primary-red-dark: #8F1418;
+    --color-navy: #1B2A55;
+    --color-navy-dark: #101B37;
+    --color-white: #FFFFFF;
+    --color-cream: #FDF8F2;
+    --color-success-green: #1E8E3E;
+    --color-warning-gold: #D4A017;
+    --color-neutral-grey: #6B7280;
+
+    --background: 34 50% 98%;
+    --foreground: 224 50% 15%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 50% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 50% 15%;
+    --primary: 358 73% 45%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 224 50% 22%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 34 25% 94%;
+    --muted-foreground: 220 10% 45%;
+    --accent: 43 80% 46%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 220 15% 90%;
+    --input: 220 15% 90%;
+    --ring: 358 73% 45%;
+    --radius: 0.75rem;
+}
 }
 
 @layer base {
@@ -54,5 +59,147 @@ code {
 
     body {
         @apply bg-background text-foreground;
+        background-color: #FDF8F2;
+        color: #1B2A55;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
+
+    h1, h2, h3, h4, h5, h6 {
+        font-family: 'Poppins', 'Sora', sans-serif;
+    }
+}
+
+/* Custom AISSMS Motif & Watermark Pattern */
+.bg-aissms-pattern {
+    background-color: #1B2A55;
+    background-image: radial-gradient(rgba(196, 30, 36, 0.15) 1px, transparent 1px), radial-gradient(rgba(255, 255, 255, 0.08) 1px, #1B2A55 1px);
+    background-size: 32px 32px;
+    background-position: 0 0, 16px 16px;
+}
+
+.bg-cream-grid {
+    background-color: #FDF8F2;
+    background-image: radial-gradient(#1B2A55 0.5px, transparent 0.5px), radial-gradient(#C41E24 0.5px, #FDF8F2 0.5px);
+    background-size: 24px 24px;
+    background-position: 0 0, 12px 12px;
+    background-opacity: 0.04;
+}
+
+/* Animated Checkmark Draw */
+@keyframes stroke {
+    100% {
+        stroke-dashoffset: 0;
+    }
+}
+@keyframes scale {
+    0%, 100% {
+        transform: none;
+    }
+    50% {
+        transform: scale3d(1.1, 1.1, 1);
+    }
+}
+@keyframes fill-success {
+    100% {
+        box-shadow: inset 0px 0px 0px 30px #1E8E3E;
+    }
+}
+
+.checkmark-circle {
+    stroke-dasharray: 166;
+    stroke-dashoffset: 166;
+    stroke-width: 2;
+    stroke-miterlimit: 10;
+    stroke: #1E8E3E;
+    fill: none;
+    animation: stroke 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+
+.checkmark-check {
+    transform-origin: 50% 50%;
+    stroke-dasharray: 48;
+    stroke-dashoffset: 48;
+    animation: stroke 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.5s forwards;
+}
+
+/* Smooth scrolling */
+html {
+    scroll-behavior: smooth;
+}
+
+/* Glassmorphism Cards */
+.glass-card {
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(27, 42, 85, 0.08);
+}
+
+.glass-dark {
+    background: rgba(27, 42, 85, 0.88);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* ── Smooth Keyframes & Utilities ── */
+@keyframes float-subtle {
+    0%, 100% {
+        transform: translateY(0px);
+    }
+    50% {
+        transform: translateY(-6px);
+    }
+}
+
+@keyframes pulse-glow {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(196, 30, 36, 0.4);
+    }
+    50% {
+        box-shadow: 0 0 0 12px rgba(196, 30, 36, 0);
+    }
+}
+
+@keyframes shimmer {
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+.animate-float {
+    animation: float-subtle 4s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+    animation: pulse-glow 2.5s infinite;
+}
+
+/* Subtle transitions & interactive spring states */
+button, input, select, textarea, a {
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:focus-visible {
+    outline: 2px solid #C41E24;
+    outline-offset: 2px;
+}
+
+/* Custom modern scrollbar */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #FDF8F2;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #C41E24;
 }

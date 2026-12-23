@@ -1,22 +1,41 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Search, CheckCircle, XCircle, Clock } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Search,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Printer,
+  Calendar,
+  Building2,
+  User,
+  Mail,
+  Phone,
+  ArrowRight,
+  ShieldCheck,
+  CalendarPlus,
+  HelpCircle
+} from "lucide-react";
 import { toast } from "sonner";
 import axios from "axios";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const API = `${BACKEND_URL}/api`;
 
 const CheckBookingStatus = () => {
   const navigate = useNavigate();
-  const [bookingId, setBookingId] = useState("");
+  const [searchParams] = useSearchParams();
+  const initialId = searchParams.get("id") || "";
+
+  const [bookingId, setBookingId] = useState(initialId);
   const [loading, setLoading] = useState(false);
   const [booking, setBooking] = useState(null);
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    
-    if (bookingId.length !== 2) {
+  const fetchStatus = useCallback(async (idToSearch) => {
+    const id = (idToSearch || bookingId).trim();
+    if (id.length !== 2) {
       toast.error("Please enter a valid 2-digit booking ID");
       return;
     }
@@ -25,97 +44,114 @@ const CheckBookingStatus = () => {
     setBooking(null);
 
     try {
-      const response = await axios.get(`${API}/bookings/check/${bookingId}`);
+      const response = await axios.get(`${API}/bookings/check/${id}`);
       setBooking(response.data);
     } catch (error) {
       if (error.response?.status === 404) {
-        toast.error("No booking found with this ID");
+        toast.error("No booking found with Reference ID: " + id);
       } else {
         toast.error("Failed to fetch booking details");
       }
     } finally {
       setLoading(false);
     }
+  }, [bookingId]);
+
+  useEffect(() => {
+    if (initialId && initialId.length === 2) {
+      fetchStatus(initialId);
+    }
+  }, [initialId, fetchStatus]);
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    fetchStatus();
   };
 
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case "approved":
-        return <CheckCircle className="text-green-600" size={48} />;
-      case "rejected":
-        return <XCircle className="text-red-600" size={48} />;
-      default:
-        return <Clock className="text-yellow-600" size={48} />;
-    }
+  const normalizedStatus = (status) => String(status || "pending").toLowerCase();
+
+  const getStatusStage = (status) => {
+    const s = normalizedStatus(status);
+    if (s === "approved") return 3;
+    if (s === "rejected") return 3;
+    return 2; // pending review
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case "approved":
-        return "bg-green-100 text-green-700 border-green-200";
-      case "rejected":
-        return "bg-red-100 text-red-700 border-red-200";
-      default:
-        return "bg-yellow-100 text-yellow-700 border-yellow-200";
-    }
+  const handlePrint = () => {
+    window.print();
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <button
-            data-testid="back-to-home-btn"
-            onClick={() => navigate("/")}
-            className="flex items-center gap-2 text-slate-600 hover:text-primary-800 transition-colors mb-6"
-          >
-            <ArrowLeft size={20} />
-            <span className="font-medium">Back to Home</span>
-          </button>
-          
-          <h1 className="font-heading text-4xl md:text-5xl font-bold text-slate-900 mb-2">
-            Check Booking Status
-          </h1>
-          <p className="text-lg text-slate-600">
-            Enter your 2-digit booking ID to check your booking status
-          </p>
+    <div className="min-h-screen bg-[#FDF8F2] flex flex-col selection:bg-[#C41E24] selection:text-white">
+      <Navbar />
+
+      {/* ── Campus Background Hero Header ── */}
+      <div className="relative overflow-hidden bg-[#101B37] text-white py-12 sm:py-16">
+        <div className="absolute inset-0 z-0">
+          <img 
+            src="https://images.pexels.com/photos/269140/pexels-photo-269140.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940" 
+            alt="AISSMS Campus"
+            className="w-full h-full object-cover object-center filter brightness-[0.3] contrast-125 scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#101B37]/90 via-[#1B2A55]/85 to-[#101B37]/95" />
+          <div className="absolute inset-0 bg-aissms-pattern opacity-20" />
         </div>
 
-        {/* Search Form */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-8 mb-8">
-          <form onSubmit={handleSearch} className="flex gap-4">
-            <div className="flex-1">
-              <label className="text-sm font-medium text-slate-700 mb-2 block">
-                Booking ID (2 digits)
+        <div className="relative max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center z-10">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 border border-white/20 backdrop-blur-md mb-3">
+            <ShieldCheck size={14} className="text-[#D4A017]" />
+            <span className="text-xs font-semibold tracking-wide text-amber-200">
+              Official Status Tracker
+            </span>
+          </div>
+          <h1 className="font-heading text-3xl sm:text-4xl font-extrabold text-white">
+            Track Booking Status
+          </h1>
+          <p className="text-slate-200 text-sm sm:text-base mt-2 max-w-xl mx-auto font-light">
+            Enter your 2-digit Reference Code below to retrieve live administrative verification and print your official slip.
+          </p>
+        </div>
+      </div>
+
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-8 mb-14 flex-1 w-full z-20">
+
+        {/* ── Search Card ── */}
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-md p-6 sm:p-8 mb-8">
+          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="flex-1 w-full">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 block">
+                Booking Reference ID (2 Digits)
               </label>
-              <input
-                data-testid="booking-id-input"
-                type="text"
-                value={bookingId}
-                onChange={(e) => {
-                  const value = e.target.value.replace(/\D/g, "").slice(0, 2);
-                  setBookingId(value);
-                }}
-                placeholder="Enter 2-digit ID (e.g., 01, 23)"
-                maxLength={2}
-                required
-                className="flex h-12 w-full rounded-md border border-slate-200 bg-white px-4 py-2 text-lg text-center font-bold ring-offset-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
-              />
+              <div className="relative">
+                <input
+                  data-testid="booking-id-input"
+                  type="text"
+                  value={bookingId}
+                  onChange={(e) => {
+                    const value = e.target.value.replace(/\D/g, "").slice(0, 2);
+                    setBookingId(value);
+                  }}
+                  placeholder="e.g. 01, 23"
+                  maxLength={2}
+                  required
+                  className="w-full h-14 px-5 rounded-2xl border-2 border-slate-200 bg-[#FDF8F2] text-2xl font-mono font-bold tracking-widest text-center text-[#1B2A55] focus:outline-none focus:border-[#C41E24] focus:ring-2 focus:ring-[#C41E24]/20 transition-all"
+                />
+              </div>
             </div>
-            <div className="flex items-end">
+
+            <div className="sm:self-end w-full sm:w-auto">
               <button
                 data-testid="search-booking-btn"
                 type="submit"
                 disabled={loading || bookingId.length !== 2}
-                className="bg-gradient-to-r from-red-800 to-red-600 text-white shadow-lg hover:shadow-red-500/30 hover:scale-[1.02] transition-all duration-200 rounded-md font-medium px-8 py-3 h-12 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                className="w-full sm:w-auto h-14 px-8 rounded-2xl bg-[#C41E24] hover:bg-[#8F1418] text-white font-bold text-base shadow-md hover:shadow-xl hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2.5 transition-all"
               >
                 {loading ? (
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white" />
                 ) : (
                   <>
-                    <Search size={20} />
-                    <span>Search</span>
+                    <Search size={18} />
+                    <span>Check Status</span>
                   </>
                 )}
               </button>
@@ -123,159 +159,236 @@ const CheckBookingStatus = () => {
           </form>
         </div>
 
-        {/* Booking Details */}
+        {/* ── Booking Details View ── */}
         {booking && (
-          <div className="bg-white rounded-xl border border-slate-100 shadow-lg p-8">
-            {/* Status Header */}
-            <div className="text-center mb-8 pb-8 border-b border-slate-200">
-              <div className="flex justify-center mb-4">
-                {getStatusIcon(booking.status)}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden animate-in fade-in-50 zoom-in-95 duration-300">
+            {/* Status Header Banner */}
+            <div
+              className={`p-6 sm:p-8 text-center border-b ${
+                normalizedStatus(booking.status) === "approved"
+                  ? "bg-green-50/70 border-green-100"
+                  : normalizedStatus(booking.status) === "rejected"
+                  ? "bg-red-50/70 border-red-100"
+                  : "bg-amber-50/70 border-amber-100"
+              }`}
+            >
+              <div className="inline-flex items-center justify-center mb-3">
+                {normalizedStatus(booking.status) === "approved" ? (
+                  <div className="w-16 h-16 rounded-2xl bg-green-100 flex items-center justify-center text-[#1E8E3E] shadow-sm">
+                    <CheckCircle2 size={36} />
+                  </div>
+                ) : normalizedStatus(booking.status) === "rejected" ? (
+                  <div className="w-16 h-16 rounded-2xl bg-red-100 flex items-center justify-center text-red-600 shadow-sm">
+                    <XCircle size={36} />
+                  </div>
+                ) : (
+                  <div className="w-16 h-16 rounded-2xl bg-amber-100 flex items-center justify-center text-amber-700 shadow-sm">
+                    <Clock size={36} />
+                  </div>
+                )}
               </div>
-              <h2 className="font-heading text-3xl font-bold text-slate-900 mb-3">
-                Booking #{booking.booking_ref_id}
-              </h2>
-              <span className={`inline-block px-6 py-2 rounded-full text-base font-semibold border-2 ${getStatusColor(booking.status)}`}>
-                {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
+
+              <span className="text-xs font-bold uppercase tracking-widest text-slate-500 block">
+                Booking Reference Code
               </span>
+              <h2 className="font-heading text-4xl sm:text-5xl font-extrabold text-[#1B2A55] my-1 font-mono">
+                #{booking.booking_ref_id}
+              </h2>
+
+              <div className="mt-3">
+                <span
+                  className={`inline-block px-5 py-1.5 rounded-full text-sm font-bold border ${
+                    normalizedStatus(booking.status) === "approved"
+                      ? "bg-[#1E8E3E] text-white border-green-700"
+                      : normalizedStatus(booking.status) === "rejected"
+                      ? "bg-red-600 text-white border-red-700"
+                      : "bg-[#D4A017] text-white border-amber-600"
+                  }`}
+                >
+                  {normalizedStatus(booking.status) === "approved"
+                    ? "✓ Booking Approved"
+                    : normalizedStatus(booking.status) === "rejected"
+                    ? "✗ Booking Rejected"
+                    : "⏳ Pending Administrative Approval"}
+                </span>
+              </div>
             </div>
 
-            {/* Booking Information */}
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* ── Visual Lifecycle Stepper ── */}
+            <div className="p-6 sm:p-8 bg-[#FDF8F2] border-b border-slate-200">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-4">
+                Application Lifecycle
+              </span>
+              
+              <div className="grid grid-cols-3 gap-2 relative">
+                {/* Step 1 */}
+                <div className="text-center">
+                  <div className="w-8 h-8 rounded-full bg-[#1E8E3E] text-white text-xs font-bold flex items-center justify-center mx-auto mb-1.5 shadow-sm">
+                    ✓
+                  </div>
+                  <span className="text-xs font-bold text-slate-900 block">Submitted</span>
+                  <span className="text-[10px] text-slate-500">Form Received</span>
+                </div>
+
+                {/* Step 2 */}
+                <div className="text-center">
+                  <div
+                    className={`w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center mx-auto mb-1.5 shadow-sm ${
+                      normalizedStatus(booking.status) === "pending"
+                        ? "bg-[#D4A017] text-white animate-pulse"
+                        : "bg-[#1E8E3E] text-white"
+                    }`}
+                  >
+                    {normalizedStatus(booking.status) === "pending" ? "2" : "✓"}
+                  </div>
+                  <span className="text-xs font-bold text-slate-900 block">Admin Review</span>
+                  <span className="text-[10px] text-slate-500">Verification</span>
+                </div>
+
+                {/* Step 3 */}
+                <div className="text-center">
+                  <div
+                    className={`w-8 h-8 rounded-full text-xs font-bold flex items-center justify-center mx-auto mb-1.5 shadow-sm ${
+                      normalizedStatus(booking.status) === "approved"
+                        ? "bg-[#1E8E3E] text-white"
+                        : normalizedStatus(booking.status) === "rejected"
+                        ? "bg-red-600 text-white"
+                        : "bg-slate-200 text-slate-400"
+                    }`}
+                  >
+                    {normalizedStatus(booking.status) === "approved"
+                      ? "✓"
+                      : normalizedStatus(booking.status) === "rejected"
+                      ? "✗"
+                      : "3"}
+                  </div>
+                  <span className="text-xs font-bold text-slate-900 block">
+                    {normalizedStatus(booking.status) === "rejected" ? "Rejected" : "Decision"}
+                  </span>
+                  <span className="text-[10px] text-slate-500">Official Confirmation</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Detailed Info Grid */}
+            <div className="p-6 sm:p-8 space-y-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div>
-                  <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                    Hall Name
-                  </label>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">
-                    {booking.hall_name}
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                    Seminar Hall
+                  </span>
+                  <p className="text-base font-bold text-[#1B2A55] mt-0.5 flex items-center gap-1.5">
+                    <Building2 size={16} className="text-[#C41E24]" />
+                    <span>{booking.hall_name}</span>
                   </p>
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                    Date
-                  </label>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">
-                    {new Date(booking.date).toLocaleDateString('en-US', { 
-                      weekday: 'long', 
-                      year: 'numeric', 
-                      month: 'long', 
-                      day: 'numeric' 
-                    })}
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                    Scheduled Date & Time
+                  </span>
+                  <p className="text-base font-bold text-[#1B2A55] mt-0.5 flex items-center gap-1.5">
+                    <Calendar size={16} className="text-[#D4A017]" />
+                    <span>
+                      {booking.date} ({booking.time_from} – {booking.time_to})
+                    </span>
                   </p>
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                    Time
-                  </label>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">
-                    {booking.time_from} - {booking.time_to}
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                    Faculty / Applicant Name
+                  </span>
+                  <p className="text-sm font-semibold text-slate-900 mt-0.5 flex items-center gap-1.5">
+                    <User size={15} className="text-slate-400" />
+                    <span>
+                      {booking.faculty_name} ({booking.booking_type})
+                    </span>
                   </p>
                 </div>
 
                 <div>
-                  <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                    Booking Type
-                  </label>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">
-                    {booking.booking_type === "faculty" 
-                      ? "Faculty" 
-                      : booking.booking_type === "club" 
-                      ? "Club" 
-                      : "Other"}
-                  </p>
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                    {booking.booking_type === "faculty" 
-                      ? "Faculty Name" 
-                      : booking.booking_type === "club" 
-                      ? "Club Name" 
-                      : "Name"}
-                  </label>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">
-                    {booking.faculty_name}
-                  </p>
-                </div>
-
-                <div>
-                  <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                    Department
-                  </label>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                    Department / Cell
+                  </span>
+                  <p className="text-sm font-semibold text-slate-900 mt-0.5">
                     {booking.department}
+                  </p>
+                </div>
+
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                    Contact Email
+                  </span>
+                  <p className="text-sm font-semibold text-slate-900 mt-0.5 flex items-center gap-1.5">
+                    <Mail size={14} className="text-slate-400" />
+                    <span>{booking.email}</span>
+                  </p>
+                </div>
+
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                    Mobile Number
+                  </span>
+                  <p className="text-sm font-semibold text-slate-900 mt-0.5 flex items-center gap-1.5">
+                    <Phone size={14} className="text-slate-400" />
+                    <span>{booking.mobile}</span>
                   </p>
                 </div>
               </div>
 
               {booking.other_specification && (
-                <div>
-                  <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                    Specification
-                  </label>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">
-                    {booking.other_specification}
-                  </p>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                  <span className="font-bold text-slate-700">Special Category Specification: </span>
+                  <span className="text-slate-600">{booking.other_specification}</span>
                 </div>
               )}
 
-              <div>
-                <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                  Purpose
-                </label>
-                <p className="text-base text-slate-700 mt-1">
+              {normalizedStatus(booking.status) === "rejected" && booking.rejection_reason && (
+                <div
+                  data-testid="booking-rejection-reason"
+                  className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs space-y-1"
+                >
+                  <span className="font-bold uppercase tracking-wider text-red-800 block">
+                    Reason for Rejection
+                  </span>
+                  <p className="text-sm text-red-900 leading-relaxed">{booking.rejection_reason}</p>
+                </div>
+              )}
+
+              <div className="pt-4 border-t border-slate-100">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                  Purpose of Booking
+                </span>
+                <p className="text-sm text-slate-700 bg-[#FDF8F2] p-4 rounded-xl border border-slate-200 leading-relaxed">
                   {booking.purpose}
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                    Email
-                  </label>
-                  <p className="text-base text-slate-700 mt-1">
-                    {booking.email}
-                  </p>
-                </div>
+              {/* Action Buttons */}
+              <div className="pt-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+                <button
+                  onClick={handlePrint}
+                  className="px-6 py-3 rounded-xl bg-[#1B2A55] hover:bg-[#101B37] text-white font-semibold text-sm shadow-md flex items-center gap-2 transition-all"
+                >
+                  <Printer size={16} />
+                  <span>Print Official Booking Slip</span>
+                </button>
 
-                <div>
-                  <label className="text-sm font-medium text-slate-500 uppercase tracking-wide">
-                    Mobile
-                  </label>
-                  <p className="text-base text-slate-700 mt-1">
-                    {booking.mobile}
-                  </p>
-                </div>
+                <button
+                  onClick={() => navigate("/book")}
+                  className="px-6 py-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm flex items-center gap-2 transition-colors ml-auto"
+                >
+                  <span>New Booking Request</span>
+                  <ArrowRight size={16} />
+                </button>
               </div>
-            </div>
-
-            {/* Status Message */}
-            <div className={`mt-8 p-4 rounded-lg ${
-              booking.status === "approved" 
-                ? "bg-green-50 border border-green-200" 
-                : booking.status === "rejected"
-                ? "bg-red-50 border border-red-200"
-                : "bg-yellow-50 border border-yellow-200"
-            }`}>
-              <p className={`text-sm font-medium ${
-                booking.status === "approved" 
-                  ? "text-green-800" 
-                  : booking.status === "rejected"
-                  ? "text-red-800"
-                  : "text-yellow-800"
-              }`}>
-                {booking.status === "approved" 
-                  ? "✓ Your booking has been approved! You can use the seminar hall at the scheduled time." 
-                  : booking.status === "rejected"
-                  ? "✗ Your booking has been rejected. Please contact the admin for more details."
-                  : "⏳ Your booking is pending approval. You will be notified once the admin reviews your request."}
-              </p>
             </div>
           </div>
         )}
-      </div>
+      </main>
+
+      <Footer />
     </div>
   );
 };

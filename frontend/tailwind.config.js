@@ -12,24 +12,50 @@ module.exports = {
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
+        brand: {
+          red: "#C41E24",
+          "red-dark": "#8F1418",
+          navy: "#1B2A55",
+          "navy-dark": "#101B37",
+          cream: "#FDF8F2",
+          green: "#1E8E3E",
+          gold: "#D4A017",
+          grey: "#6B7280",
+        },
         primary: {
-          DEFAULT: "#991B1B",
+          DEFAULT: "#C41E24",
           foreground: "#FFFFFF",
           50: "#FEF2F2",
-          100: "#FEE2E2",
+          100: "#FDE8E8",
+          200: "#FBC8C8",
           500: "#EF4444",
           600: "#DC2626",
-          700: "#B91C1C",
-          800: "#991B1B",
-          900: "#7F1D1D"
+          700: "#C41E24",
+          800: "#8F1418",
+          900: "#6B0E12",
+        },
+        navy: {
+          DEFAULT: "#1B2A55",
+          50: "#F0F3F9",
+          100: "#E1E7F3",
+          500: "#3B528F",
+          700: "#24376E",
+          800: "#1B2A55",
+          900: "#101B37",
+        },
+        cream: {
+          DEFAULT: "#FDF8F2",
+          50: "#FFFCF9",
+          100: "#FDF8F2",
+          200: "#F8EFE3",
         },
         secondary: {
-          DEFAULT: "#F1F5F9",
-          foreground: "#0F172A"
+          DEFAULT: "#1B2A55",
+          foreground: "#FFFFFF",
         },
         accent: {
-          DEFAULT: "#F59E0B",
-          foreground: "#FFFFFF"
+          DEFAULT: "#D4A017",
+          foreground: "#FFFFFF",
         },
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
@@ -49,8 +75,10 @@ module.exports = {
         },
       },
       fontFamily: {
-        heading: ['Playfair Display', 'serif'],
+        heading: ['Poppins', 'Sora', 'sans-serif'],
+        sora: ['Sora', 'sans-serif'],
         body: ['Inter', 'sans-serif'],
+        devanagari: ['Noto Sans Devanagari', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace'],
       },
       borderRadius: {

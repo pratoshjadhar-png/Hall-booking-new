@@ -1,14 +1,16 @@
+const path = require("path");
+
 module.exports = {
     apps: [
         {
             name: "hall-backend",
             script: "start_backend.bat",
-            cwd: "f:\\hall-booking-main\\hall-booking-main\\backend"
+            cwd: path.join(__dirname, "backend")
         },
         {
             name: "hall-frontend",
             script: "start_frontend.bat",
-            cwd: "f:\\hall-booking-main\\hall-booking-main\\frontend"
+            cwd: path.join(__dirname, "frontend")
         }
     ]
 };

@@ -83,7 +83,7 @@ const ClockFace = ({ hour, minute, mode, onSelectHour, onSelectMinute }) => {
           const p = pos(i * 6, R_MINDOT, C);
           const sel = i === minute;
           return <circle key={i} cx={p.left} cy={p.top} r={sel ? 3.5 : 1.8}
-            fill={sel ? "#dc2626" : "#fecaca"}/>;
+            fill={sel ? "#C41E24" : "#fecaca"}/>;
         })}
 
         {/* 12 tick marks at hour positions */}
@@ -105,7 +105,7 @@ const ClockFace = ({ hour, minute, mode, onSelectHour, onSelectMinute }) => {
           x1={C} y1={C}
           x2={C + handLen * Math.sin((handAngle * Math.PI) / 180)}
           y2={C - handLen * Math.cos((handAngle * Math.PI) / 180)}
-          stroke="#dc2626" strokeWidth="3" strokeLinecap="round"
+          stroke="#C41E24" strokeWidth="3" strokeLinecap="round"
         />
 
         {/* Hand tip glow */}
@@ -113,13 +113,13 @@ const ClockFace = ({ hour, minute, mode, onSelectHour, onSelectMinute }) => {
           const hx = C + handLen * Math.sin((handAngle * Math.PI) / 180);
           const hy = C - handLen * Math.cos((handAngle * Math.PI) / 180);
           return <>
-            <circle cx={hx} cy={hy} r="6" fill="#dc2626" opacity="0.2"/>
-            <circle cx={hx} cy={hy} r="4" fill="#dc2626"/>
+            <circle cx={hx} cy={hy} r="6" fill="#C41E24" opacity="0.2"/>
+            <circle cx={hx} cy={hy} r="4" fill="#C41E24"/>
           </>;
         })()}
 
         {/* Center dot */}
-        <circle cx={C} cy={C} r="6" fill="#dc2626"/>
+        <circle cx={C} cy={C} r="6" fill="#C41E24"/>
         <circle cx={C} cy={C} r="2.5" fill="white"/>
       </svg>
 
@@ -139,14 +139,14 @@ const ClockFace = ({ hour, minute, mode, onSelectHour, onSelectMinute }) => {
               width: 28,
               height: 28,
               borderRadius: "50%",
-              background: sel ? "#dc2626" : "transparent",
+              background: sel ? "#C41E24" : "transparent",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               fontFamily: "Inter, sans-serif",
               fontSize: 13,
               fontWeight: sel ? 700 : 600,
-              color: sel ? "white" : dim ? "#fca5a5" : "#1e293b",
+              color: sel ? "white" : dim ? "#fca5a5" : "#1B2A55",
               transition: "all 0.15s",
               zIndex: 2,
             }}
@@ -171,7 +171,7 @@ const ClockFace = ({ hour, minute, mode, onSelectHour, onSelectMinute }) => {
               width: 28,
               height: 28,
               borderRadius: "50%",
-              background: sel ? "#dc2626" : "transparent",
+              background: sel ? "#C41E24" : "transparent",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -223,8 +223,8 @@ const AnalogTimePicker = ({ value, onChange, label, testId }) => {
 
   return (
     <div>
-      <label className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-1.5">
-        <Clock size={15} className="text-red-700" />
+      <label className="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2 flex items-center gap-1.5">
+        <Clock size={15} className="text-[#C41E24]" />
         {label}
       </label>
 
@@ -233,48 +233,48 @@ const AnalogTimePicker = ({ value, onChange, label, testId }) => {
           <button
             type="button"
             data-testid={testId}
-            className="flex h-11 w-full items-center gap-2.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm hover:border-red-300 focus:outline-none focus:ring-2 focus:ring-red-600 focus:ring-offset-2 transition-all duration-200"
+            className="flex h-12 w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm shadow-sm hover:border-[#C41E24]/50 focus:outline-none focus:ring-2 focus:ring-[#C41E24] transition-all duration-200"
           >
-            <Clock size={16} className="text-red-600 shrink-0" />
-            <span className={value ? "text-slate-800 font-medium" : "text-slate-400"}>
+            <Clock size={16} className="text-[#C41E24] shrink-0" />
+            <span className={value ? "text-slate-900 font-semibold" : "text-slate-400"}>
               {value ? displayTime() : "Select time"}
             </span>
           </button>
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-auto p-3 shadow-xl border border-red-100"
+          className="w-auto p-4 shadow-2xl rounded-2xl border border-slate-200 bg-white"
           align="start"
           side="bottom"
-          sideOffset={4}
+          sideOffset={6}
           avoidCollisions={false}
         >
           {/* ── Time header ── */}
           <div className="flex items-center justify-center gap-1 mb-2">
             <button type="button" onClick={() => setMode("hour")}
-              className={`text-3xl font-bold tabular-nums rounded-xl px-2 py-1 transition-all ${
+              className={`text-3xl font-bold tabular-nums rounded-xl px-2.5 py-1 transition-all ${
                 mode === "hour"
-                  ? "text-red-600 bg-red-50 ring-1 ring-red-200"
+                  ? "text-[#C41E24] bg-red-50 ring-1 ring-red-200"
                   : "text-slate-300 hover:text-slate-500"
               }`}
             >
-              {String(hour).padStart(2,"00")}
+              {String(hour).padStart(2,"0")}
             </button>
             <span className="text-3xl font-bold text-slate-200">:</span>
             <button type="button" onClick={() => setMode("minute")}
-              className={`text-3xl font-bold tabular-nums rounded-xl px-2 py-1 transition-all ${
+              className={`text-3xl font-bold tabular-nums rounded-xl px-2.5 py-1 transition-all ${
                 mode === "minute"
-                  ? "text-red-600 bg-red-50 ring-1 ring-red-200"
+                  ? "text-[#C41E24] bg-red-50 ring-1 ring-red-200"
                   : "text-slate-300 hover:text-slate-500"
               }`}
             >
-              {String(minute).padStart(2,"00")}
+              {String(minute).padStart(2,"0")}
             </button>
-            <div className="flex flex-col gap-1 ml-1">
+            <div className="flex flex-col gap-1 ml-1.5">
               {["AM","PM"].map((p) => (
                 <button key={p} type="button" onClick={() => setPeriod(p)}
-                  className={`px-2.5 py-0.5 text-xs font-semibold rounded-md transition-all ${
-                    period === p ? "bg-red-700 text-white" : "text-slate-400 hover:bg-slate-100"
+                  className={`px-2.5 py-0.5 text-xs font-bold rounded-lg transition-all ${
+                    period === p ? "bg-[#1B2A55] text-white" : "text-slate-400 hover:bg-slate-100"
                   }`}
                 >{p}</button>
               ))}
@@ -282,7 +282,7 @@ const AnalogTimePicker = ({ value, onChange, label, testId }) => {
           </div>
 
           {/* Mode hint */}
-          <p className="text-center text-xs text-slate-400 mb-2">
+          <p className="text-center text-xs text-slate-400 mb-2 font-medium">
             {mode === "hour" ? "Tap a number to set hour" : "Tap to set minute"}
           </p>
 
@@ -295,9 +295,9 @@ const AnalogTimePicker = ({ value, onChange, label, testId }) => {
 
           {/* Confirm */}
           <button type="button" onClick={handleConfirm}
-            className="mt-3 w-full bg-gradient-to-r from-red-800 to-red-600 text-white font-semibold py-2.5 rounded-lg hover:from-red-900 hover:to-red-700 transition-all duration-200 shadow-sm"
+            className="mt-3 w-full bg-[#C41E24] hover:bg-[#8F1418] text-white font-bold py-2.5 rounded-xl transition-all duration-200 shadow-md hover:shadow-lg"
           >
-            Set Time
+            Confirm Time
           </button>
         </PopoverContent>
       </Popover>

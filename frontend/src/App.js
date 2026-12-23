@@ -8,17 +8,42 @@ import CheckBookingStatus from "@/pages/CheckBookingStatus";
 import AdminLogin from "@/pages/AdminLogin";
 import AdminDashboard from "@/pages/AdminDashboard";
 import { useState, useEffect } from "react";
+import axios from "axios";
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
+const API = `${BACKEND_URL}/api`;
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (token) {
+    const checkSession = async () => {
+      const token = localStorage.getItem('admin_token');
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
       setIsAuthenticated(true);
-    }
-    setLoading(false);
+      try {
+        await axios.get(`${API}/auth/verify`, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 8000,
+        });
+      } catch (error) {
+        if (error.response?.status === 401) {
+          localStorage.removeItem('admin_token');
+          localStorage.removeItem('admin_email');
+          localStorage.removeItem('admin_name');
+          setIsAuthenticated(false);
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkSession();
   }, []);
 
   if (loading) {
@@ -46,6 +71,7 @@ function App() {
               <Navigate to="/admin/login" replace />
             } 
           />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
       <Toaster richColors position="top-right" />

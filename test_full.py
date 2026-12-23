@@ -1,10 +1,17 @@
 import urllib.request, urllib.error, json, os, sys
+from datetime import datetime, timedelta
 sys.path.insert(0, r'd:\hallbookingapp-main\backend')
 
 BASE = 'http://localhost:8001/api'
 PASS = 0
 FAIL = 0
 WARN = 0
+
+# ── Dynamic test dates (far future, unique per run to avoid DB collisions) ──
+_base = datetime.now() + timedelta(days=365 + (datetime.now().second % 30))
+D1 = (_base + timedelta(days=0)).strftime('%Y-%m-%d')   # booking 1
+D2 = (_base + timedelta(days=1)).strftime('%Y-%m-%d')   # booking 2
+D3 = (_base + timedelta(days=2)).strftime('%Y-%m-%d')   # booking 3
 
 def test(name, url, method='GET', data=None, headers=None, expect_fail=False):
     global PASS, FAIL
@@ -53,7 +60,7 @@ if result:
 
 # ── GROUP 2: Auth ────────────────────────────────────────────────
 print('\n[2] Admin Authentication')
-email = 'diag_admin@aissms.local'
+email = 'diag.admin@aissms-coe.edu.in'
 password = 'diag_pass_123'
 
 reg = test('Register new admin', f'{BASE}/auth/register', 'POST',
@@ -74,13 +81,14 @@ test('Verify bad token (expect 401)', f'{BASE}/auth/verify',
 
 # ── GROUP 3: Booking CRUD ────────────────────────────────────────
 print('\n[3] Booking Creation & Retrieval')
+print(f'       Test dates: {D1} / {D2} / {D3}')
 booking1 = test('Create booking (faculty)', f'{BASE}/bookings', 'POST', {
-    'hall_name': 'CITP Hall', 'date': '2026-04-20',
+    'hall_name': 'CITP Hall', 'date': D1,
     'time_from': '09:00', 'time_to': '11:00',
     'purpose': 'Test lecture diagnostic',
     'department': 'Computer Engineering',
     'booking_type': 'faculty', 'faculty_name': 'Dr. Diagnostic Test',
-    'mobile': '9876543210', 'email': 'faculty@test.com'
+    'mobile': '9876543210', 'email': 'faculty@aissms-coe.edu.in'
 })
 b1_id  = booking1.get('id')           if booking1 else None
 b1_ref = booking1.get('booking_ref_id') if booking1 else None
@@ -89,50 +97,50 @@ print(f'       Ref ID:      {b1_ref}')
 print(f'       Status:      {booking1.get("status") if booking1 else "N/A"}')
 
 booking2 = test('Create booking (club)', f'{BASE}/bookings', 'POST', {
-    'hall_name': 'CITP Hall', 'date': '2026-04-21',
+    'hall_name': 'CITP Hall', 'date': D2,
     'time_from': '14:00', 'time_to': '16:00',
     'purpose': 'Club event',
     'department': 'Mechanical Engineering',
     'booking_type': 'club', 'faculty_name': 'Robotics Club',
-    'mobile': '9123456789', 'email': 'club@test.com'
+    'mobile': '9123456789', 'email': 'club@aissms-coe.edu.in'
 })
 b2_id = booking2.get('id') if booking2 else None
 
 booking3 = test('Create booking (other type)', f'{BASE}/bookings', 'POST', {
-    'hall_name': 'CITP Hall', 'date': '2026-04-22',
+    'hall_name': 'CITP Hall', 'date': D3,
     'time_from': '10:00', 'time_to': '12:00',
     'purpose': 'External seminar',
     'department': 'Civil Engineering',
     'booking_type': 'other', 'faculty_name': 'External Speaker',
     'other_specification': 'Industry expert from Infosys',
-    'mobile': '9988776655', 'email': 'ext@test.com'
+    'mobile': '9988776655', 'email': 'ext.speaker@aissms-coe.edu.in'
 })
 b3_id = booking3.get('id') if booking3 else None
 
 # ── GROUP 4: Conflict Detection ──────────────────────────────────
 print('\n[4] Conflict Detection')
 test('Exact overlap (expect 400)', f'{BASE}/bookings', 'POST', {
-    'hall_name': 'CITP Hall', 'date': '2026-04-20',
+    'hall_name': 'CITP Hall', 'date': D1,
     'time_from': '09:00', 'time_to': '11:00',
     'purpose': 'Exact same slot', 'department': 'EE',
     'booking_type': 'faculty', 'faculty_name': 'Dr. Conflict',
-    'mobile': '9000000000', 'email': 'conflict@test.com'
+    'mobile': '9000000000', 'email': 'conflict@aissms-coe.edu.in'
 }, expect_fail=True)
 
 test('Partial overlap (expect 400)', f'{BASE}/bookings', 'POST', {
-    'hall_name': 'CITP Hall', 'date': '2026-04-20',
+    'hall_name': 'CITP Hall', 'date': D1,
     'time_from': '10:00', 'time_to': '12:00',
     'purpose': 'Partial overlap', 'department': 'EE',
     'booking_type': 'faculty', 'faculty_name': 'Dr. Overlap',
-    'mobile': '9000000000', 'email': 'overlap@test.com'
+    'mobile': '9000000000', 'email': 'overlap@aissms-coe.edu.in'
 }, expect_fail=True)
 
 test('Non-overlapping time (expect OK)', f'{BASE}/bookings', 'POST', {
-    'hall_name': 'CITP Hall', 'date': '2026-04-20',
+    'hall_name': 'CITP Hall', 'date': D1,
     'time_from': '11:00', 'time_to': '13:00',
     'purpose': 'After first booking', 'department': 'EE',
     'booking_type': 'faculty', 'faculty_name': 'Dr. Non-Overlap',
-    'mobile': '9000000001', 'email': 'noc@test.com'
+    'mobile': '9000000001', 'email': 'noc@aissms-coe.edu.in'
 })
 
 # ── GROUP 5: Status & Availability ──────────────────────────────
@@ -145,9 +153,9 @@ if b1_ref:
 test('Invalid ref ID format (expect 400)', f'{BASE}/bookings/check/ABC', expect_fail=True)
 test('Non-existent ref ID (expect 404)',   f'{BASE}/bookings/check/99', expect_fail=True)
 
-avail = test('Availability for 2026-04-20', f'{BASE}/bookings/availability?date=2026-04-20')
+avail = test(f'Availability for {D1}', f'{BASE}/bookings/availability?date={D1}')
 if avail:
-    print(f'       Booked slots on 2026-04-20: {len(avail.get("booked_slots", []))}')
+    print(f'       Booked slots on {D1}: {len(avail.get("booked_slots", []))}')
 
 # ── GROUP 6: Admin Actions ───────────────────────────────────────
 print('\n[6] Admin Actions (Approve / Reject / Update)')
