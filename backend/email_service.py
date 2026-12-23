@@ -22,6 +22,7 @@ from email.utils import formataddr, formatdate, make_msgid
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
+import requests
 import resend
 from dotenv import load_dotenv
 from email_validator import EmailNotValidError, validate_email
@@ -85,6 +86,9 @@ def get_email_config() -> Dict[str, Any]:
 
     return {
         "provider": provider,
+        # Google Apps Script HTTPS relay settings (works on free hosts blocking SMTP ports)
+        "apps_script_url": os.environ.get("APPS_SCRIPT_URL", "").strip(),
+        "apps_script_secret": os.environ.get("APPS_SCRIPT_SECRET", "").strip(),
         # Resend settings
         "api_key": os.environ.get("RESEND_API_KEY", "").strip(),
         "from_email": os.environ.get("BOOKING_FROM_EMAIL", "").strip(),
@@ -102,15 +106,19 @@ def get_email_config() -> Dict[str, Any]:
 
 
 def _resolve_provider(config: Dict[str, Any]) -> str:
-    """Resolve active email provider ('smtp' or 'resend')."""
+    """Resolve active email provider ('apps_script', 'smtp', or 'resend')."""
     explicit = config.get("provider", "auto")
-    if explicit in ("smtp", "resend"):
+    if explicit in ("apps_script", "smtp", "resend"):
         return explicit
 
+    if config.get("apps_script_url") and config.get("apps_script_secret"):
+        return "apps_script"
     if config.get("api_key") and config.get("from_email"):
         return "resend"
     if config.get("smtp_user") and config.get("smtp_password"):
         return "smtp"
+    if config.get("apps_script_url") or config.get("apps_script_secret"):
+        return "apps_script"
     if config.get("api_key"):
         return "resend"
     if config.get("smtp_user") or config.get("smtp_password"):
@@ -139,6 +147,18 @@ def _extract_sender_email(from_header: str) -> str:
     if "<" in from_header and ">" in from_header:
         return from_header.split("<", 1)[1].split(">", 1)[0].strip()
     return from_header.strip()
+
+
+def _validate_apps_script_config(config: Dict[str, Any]) -> Optional[str]:
+    url = config.get("apps_script_url", "")
+    secret = config.get("apps_script_secret", "")
+    if not url:
+        return "APPS_SCRIPT_URL is not configured in backend environment."
+    if not url.startswith("https://script.google.com/macros/"):
+        return "APPS_SCRIPT_URL must start with 'https://script.google.com/macros/'."
+    if not secret:
+        return "APPS_SCRIPT_SECRET is not configured in backend environment."
+    return None
 
 
 def _validate_resend_config(config: Dict[str, Any]) -> Optional[str]:
@@ -778,6 +798,162 @@ def _send_via_smtp_sync(
     }
 
 
+def _send_via_apps_script_sync(
+    *,
+    config: Dict[str, Any],
+    booking: Dict[str, Any],
+    event_type: str,
+    to_email: str,
+    subject: str,
+    html_body: str,
+    text_body: str,
+    attempt: int,
+    attempt_ts: str,
+) -> Dict[str, Any]:
+    """Send email through a Google Apps Script HTTPS Web App (port 443)."""
+    config_err = _validate_apps_script_config(config)
+    if config_err:
+        logger.warning(
+            "Apps Script email skipped for booking %s (%s): %s",
+            booking.get("id"),
+            event_type,
+            config_err,
+        )
+        return {
+            "type": event_type,
+            "status": "failed",
+            "recipient": to_email,
+            "subject": subject,
+            "provider": "apps_script",
+            "provider_id": None,
+            "attempts": attempt,
+            "sent_at": None,
+            "last_attempt_at": attempt_ts,
+            "error": config_err,
+        }
+
+    payload: Dict[str, Any] = {
+        "secret": config["apps_script_secret"],
+        "to": to_email,
+        "subject": subject,
+        "html": html_body,
+        "text": text_body,
+        "from_name": config["smtp_from_name"] or "AISSMS Hall Booking",
+    }
+    if config["admin_email"]:
+        reply_to_addr, reply_err = _normalize_recipient(config["admin_email"])
+        if reply_to_addr and not reply_err:
+            payload["reply_to"] = reply_to_addr
+
+    booking_uid = str(booking.get("id") or _booking_display_id(booking))
+    max_transient_attempts = 3
+    last_err = "Unknown Google Apps Script error"
+
+    for try_num in range(1, max_transient_attempts + 1):
+        try:
+            resp = requests.post(
+                config["apps_script_url"],
+                json=payload,
+                timeout=15,
+                allow_redirects=True,
+            )
+            if 500 <= resp.status_code < 600 and try_num < max_transient_attempts:
+                delay = 0.5 * try_num
+                logger.warning(
+                    "Apps Script HTTP %s (%s) for booking %s; retrying in %.1fs (try %d/%d)",
+                    resp.status_code,
+                    event_type,
+                    booking_uid,
+                    delay,
+                    try_num,
+                    max_transient_attempts,
+                )
+                time.sleep(delay)
+                continue
+
+            if resp.status_code != 200:
+                last_err = f"Google Apps Script returned HTTP {resp.status_code}"
+                break
+
+            content_type = (resp.headers.get("content-type") or "").lower()
+            if "application/json" not in content_type:
+                last_err = (
+                    "Google Apps Script returned a non-JSON response. "
+                    "Verify the Web App is deployed with 'Who has access: Anyone'."
+                )
+                break
+
+            data = resp.json()
+            if not isinstance(data, dict) or not data.get("ok"):
+                last_err = (
+                    str(data.get("error"))
+                    if isinstance(data, dict) and data.get("error")
+                    else "Google Apps Script rejected the email request."
+                )
+                break
+
+            provider_id = str(data.get("id") or "") or None
+            logger.info(
+                "Apps Script email sent (%s) to %s for booking %s (id=%s, try=%d)",
+                event_type,
+                to_email,
+                booking_uid,
+                provider_id,
+                try_num,
+            )
+            return {
+                "type": event_type,
+                "status": "sent",
+                "recipient": to_email,
+                "subject": subject,
+                "provider": "apps_script",
+                "provider_id": provider_id,
+                "attempts": attempt,
+                "sent_at": _utc_now_iso(),
+                "last_attempt_at": attempt_ts,
+                "error": None,
+            }
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            last_err = str(exc)
+            if try_num < max_transient_attempts:
+                delay = 0.5 * try_num
+                logger.warning(
+                    "Apps Script transient network error (%s) for booking %s: %s; retrying in %.1fs (try %d/%d)",
+                    event_type,
+                    booking_uid,
+                    exc,
+                    delay,
+                    try_num,
+                    max_transient_attempts,
+                )
+                time.sleep(delay)
+                continue
+            break
+        except Exception as exc:
+            last_err = str(exc)
+            break
+
+    logger.error(
+        "Apps Script email failed (%s) for booking %s to %s: %s",
+        event_type,
+        booking_uid,
+        to_email,
+        last_err,
+    )
+    return {
+        "type": event_type,
+        "status": "failed",
+        "recipient": to_email,
+        "subject": subject,
+        "provider": "apps_script",
+        "provider_id": None,
+        "attempts": attempt,
+        "sent_at": None,
+        "last_attempt_at": attempt_ts,
+        "error": last_err,
+    }
+
+
 def _dispatch_email_sync(
     *,
     booking: Dict[str, Any],
@@ -827,6 +1003,19 @@ def _dispatch_email_sync(
         app_base_url=config["app_base_url"],
         admin_email=config["admin_email"] or config["smtp_from_email"],
     )
+
+    if provider == "apps_script":
+        return _send_via_apps_script_sync(
+            config=config,
+            booking=booking,
+            event_type=event_type,
+            to_email=to_email,
+            subject=subject,
+            html_body=html_body,
+            text_body=text_body,
+            attempt=attempt,
+            attempt_ts=attempt_ts,
+        )
 
     if provider == "smtp":
         return _send_via_smtp_sync(

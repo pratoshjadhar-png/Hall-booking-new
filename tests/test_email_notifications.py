@@ -776,4 +776,104 @@ def test_13_health_register_lockdown_and_bookings_privacy(
     assert admin_list[0]["email_notifications"]["submitted"]["status"] == "sent"
 
 
+def test_14_apps_script_provider_send_errors_retry_and_validation(
+    client: TestClient,
+    admin_headers: Dict[str, str],
+    monkeypatch,
+):
+    import requests as req_lib
+
+    relay_url = "https://script.google.com/macros/s/AKfycbTestDeploy123/exec"
+    monkeypatch.setenv("EMAIL_PROVIDER", "auto")
+    monkeypatch.setenv("RESEND_API_KEY", "")
+    monkeypatch.setenv("BOOKING_FROM_EMAIL", "")
+    monkeypatch.setenv("SMTP_USER", "")
+    monkeypatch.setenv("SMTP_PASSWORD", "")
+    monkeypatch.setenv("APPS_SCRIPT_URL", relay_url)
+    monkeypatch.setenv("APPS_SCRIPT_SECRET", "super-secret-relay-key")
+
+    captured: List[Dict[str, Any]] = []
+
+    class FakeResp:
+        def __init__(self, status_code: int, body: Any, content_type: str = "application/json; charset=utf-8"):
+            self.status_code = status_code
+            self._body = body
+            self.headers = {"content-type": content_type}
+
+        def json(self):
+            return self._body
+
+    # 1. Invalid URL rejected safely without making HTTP call
+    monkeypatch.setenv("APPS_SCRIPT_URL", "http://evil.example.com/hook")
+    bad_cfg = email_service._dispatch_email_sync(
+        booking=_sample_booking_payload(id="as-bad-1", booking_ref_id="51"),
+        event_type="submitted",
+    )
+    assert bad_cfg["status"] == "failed"
+    assert bad_cfg["provider"] == "apps_script"
+    assert "script.google.com" in bad_cfg["error"]
+    monkeypatch.setenv("APPS_SCRIPT_URL", relay_url)
+
+    # 2. Successful booking send via auto-resolved apps_script
+    def fake_ok(url, json=None, timeout=15, allow_redirects=True):
+        captured.append({"url": url, "json": json, "timeout": timeout, "allow_redirects": allow_redirects})
+        return FakeResp(200, {"ok": True, "id": "gas-uuid-001"})
+
+    with patch("email_service.requests.post", side_effect=fake_ok):
+        created = client.post("/api/bookings", json=_sample_booking_payload(date="2027-04-01")).json()
+    assert created["last_email_status"] == "sent"
+    assert created["email_notifications"]["submitted"]["provider"] == "apps_script"
+    assert created["email_notifications"]["submitted"]["provider_id"] == "gas-uuid-001"
+    assert len(captured) == 1
+    assert captured[0]["url"] == relay_url
+    assert captured[0]["json"]["secret"] == "super-secret-relay-key"
+    assert captured[0]["json"]["to"] == "ananya.deshmukh@aissmscoe.edu.in"
+    assert captured[0]["allow_redirects"] is True
+
+    # 3. Non-JSON HTML response (e.g. forgot 'Who has access: Anyone') gives clear hint
+    with patch(
+        "email_service.requests.post",
+        return_value=FakeResp(200, "<html>login</html>", content_type="text/html; charset=utf-8"),
+    ):
+        approved = client.patch(
+            f"/api/bookings/{created['id']}/status",
+            json={"status": "approved"},
+            headers=admin_headers,
+        ).json()
+    assert approved["status"] == "approved"
+    assert approved["last_email_status"] == "failed"
+    assert "Anyone" in approved["last_email_error"]
+
+    # 4. Retry succeeds after transient ConnectionError
+    calls = {"n": 0}
+
+    def fake_flaky(url, json=None, timeout=15, allow_redirects=True):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise req_lib.ConnectionError("temporary reset")
+        return FakeResp(200, {"ok": True, "id": "gas-uuid-002"})
+
+    with patch("email_service.requests.post", side_effect=fake_flaky), patch("email_service.time.sleep"):
+        retried = client.post(
+            f"/api/bookings/{created['id']}/retry-email",
+            headers=admin_headers,
+        ).json()
+    assert retried["last_email_status"] == "sent"
+    assert retried["email_notifications"]["approved"]["attempts"] == 2
+    assert calls["n"] == 2
+
+    # 5. Relay returning ok=false surfaces the error message
+    with patch(
+        "email_service.requests.post",
+        return_value=FakeResp(200, {"ok": False, "error": "Invalid secret"}),
+    ):
+        bad_secret = email_service._dispatch_email_sync(
+            booking=_sample_booking_payload(id="as-bad-2", booking_ref_id="52"),
+            event_type="submitted",
+        )
+    assert bad_secret["status"] == "failed"
+    assert "Invalid secret" in bad_secret["error"]
+
+
+
 

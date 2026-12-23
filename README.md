@@ -82,8 +82,8 @@ python -m pytest tests/test_email_notifications.py -v
 ## Production Deployment
 
 This repository includes ready-to-use deployment configs:
-- **Backend (Render Blueprint):** `render.yaml` (`rootDir: backend`, minimal `backend/requirements.txt`, Python `3.12.8`, health check `/api/`).
-  - Note: Render's **Free** tier blocks outbound SMTP ports (`25`/`465`/`587`), so use `EMAIL_PROVIDER=resend` (HTTPS) on Render Free, or use a paid Render plan / SMTP-friendly host for `EMAIL_PROVIDER=smtp`.
+- **Backend (Render Blueprint):** `render.yaml` (`plan: free`, `rootDir: backend`, minimal `backend/requirements.txt`, Python `3.12.8`, health check `/api/`).
+  - Note: Render's **Free** tier blocks outbound SMTP ports (`25`/`465`/`587`). Use `EMAIL_PROVIDER=apps_script` with `backend/google_apps_script.js` (free, sends via Gmail over HTTPS port `443` with no custom domain required), or `EMAIL_PROVIDER=resend` if you verify a custom domain.
 - **Frontend (Vercel):** `frontend/vercel.json` (SPA rewrites, security headers, immutable cache for `/assets/`) and `frontend/.npmrc` (`legacy-peer-deps=true`).
 - **Database (MongoDB Atlas):** Create an M0 cluster, copy the `mongodb+srv://...` string into `MONGO_URL`, and allow network access (`0.0.0.0/0`).
 

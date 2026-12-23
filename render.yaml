@@ -1,6 +1,7 @@
 services:
   - type: web
     name: aissms-hall-backend
+    plan: free
     runtime: python
     region: singapore
     rootDir: backend
@@ -23,22 +24,16 @@ services:
       - key: ALLOW_ADMIN_REGISTRATION
         value: "false"
       - key: EMAIL_PROVIDER
-        value: resend
+        value: apps_script
       - key: ADMIN_EMAIL
         sync: false
-      - key: RESEND_API_KEY
+      - key: APPS_SCRIPT_URL
         sync: false
-      - key: BOOKING_FROM_EMAIL
-        sync: false
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASSWORD
+      - key: APPS_SCRIPT_SECRET
         sync: false
       - key: SMTP_FROM_NAME
         value: AISSMS Hall Booking
-      - key: SMTP_FROM_EMAIL
+      - key: RESEND_API_KEY
+        sync: false
+      - key: BOOKING_FROM_EMAIL
         sync: false
