@@ -18,9 +18,9 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGINS
-        sync: false
+        value: https://aissmshallbooking.vercel.app,https://aissmshallbooking-1sant3dip-pratoshjadhar-pngs-projects.vercel.app
       - key: APP_BASE_URL
-        sync: false
+        value: https://aissmshallbooking.vercel.app
       - key: ALLOW_ADMIN_REGISTRATION
         value: "false"
       - key: EMAIL_PROVIDER
