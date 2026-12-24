@@ -58,9 +58,17 @@ IST_TZ = timezone(timedelta(hours=5, minutes=30))
 # Lightweight in-memory sliding-window rate limiter for sensitive endpoints
 _RATE_LIMIT_BUCKETS: Dict[str, List[float]] = defaultdict(list)
 
-# Create the main app with lifespan handler to close MongoDB cleanly
+# Create the main app with lifespan handler to ensure indexes and close MongoDB cleanly
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    try:
+        await db.admins.create_index("email", unique=True)
+        await db.bookings.create_index("id", unique=True)
+        await db.bookings.create_index([("hall_name", 1), ("date", 1), ("status", 1)])
+        await db.bookings.create_index([("booking_ref_id", 1), ("created_at", -1)])
+        await db.bookings.create_index([("created_at", -1)])
+    except Exception as exc:
+        logger.warning("Skipping index initialization during startup: %s", exc)
     yield
     client.close()
 

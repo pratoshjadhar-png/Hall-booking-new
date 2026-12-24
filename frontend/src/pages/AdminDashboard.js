@@ -542,8 +542,8 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
                 alt="AISSMS Logo"
                 className="h-10 w-auto object-contain"
                 onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src = "https://customer-assets.emergentagent.com/job_citp-booking-sys/artifacts/38auf6m6_aissmscoe-logo.jpg";
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.style.display = "none";
                 }}
               />
             </div>

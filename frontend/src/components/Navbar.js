@@ -63,8 +63,8 @@ const Navbar = () => {
                   : "h-12 sm:h-14 md:h-16 lg:h-[68px] xl:h-20"
               }`}
               onError={(e) => {
-                e.target.onerror = null;
-                e.target.src = "https://customer-assets.emergentagent.com/job_citp-booking-sys/artifacts/38auf6m6_aissmscoe-logo.jpg";
+                e.currentTarget.onerror = null;
+                e.currentTarget.style.display = "none";
               }}
             />
           </div>
