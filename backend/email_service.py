@@ -149,6 +149,19 @@ def _extract_sender_email(from_header: str) -> str:
     return from_header.strip()
 
 
+def _optional_reply_to(config: Dict[str, Any], sender_email: str) -> Optional[str]:
+    """Return Reply-To only when configured, valid, and distinct from the sender address."""
+    raw_admin = (config.get("admin_email") or "").strip()
+    if not raw_admin:
+        return None
+    reply_to_addr, reply_err = _normalize_recipient(raw_admin)
+    if reply_err or not reply_to_addr:
+        return None
+    if sender_email and reply_to_addr.lower() == sender_email.strip().lower():
+        return None
+    return reply_to_addr
+
+
 def _validate_apps_script_config(config: Dict[str, Any]) -> Optional[str]:
     url = config.get("apps_script_url", "")
     secret = config.get("apps_script_secret", "")
@@ -253,24 +266,24 @@ def _render_email_shell(
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{safe_title}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#F4F6F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1F2937;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F4F6F9;padding:28px 12px;">
+<body style="margin:0;padding:0;background-color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1F2937;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F8FAFC;padding:24px 12px;">
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-               style="max-width:620px;background-color:#FFFFFF;border-radius:12px;overflow:hidden;
-                      border:1px solid #E5E7EB;box-shadow:0 4px 16px rgba(17,24,39,0.06);">
+               style="max-width:600px;background-color:#FFFFFF;border-radius:8px;overflow:hidden;
+                      border:1px solid #E2E8F0;">
 
           <!-- Institution Header -->
           <tr>
-            <td style="background-color:#1B2A55;padding:26px 32px;text-align:center;border-bottom:4px solid #C41E24;">
-              <p style="margin:0 0 4px;color:#FCD34D;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;">
+            <td style="background-color:#1B2A55;padding:22px 28px;border-bottom:3px solid #C41E24;">
+              <p style="margin:0 0 2px;color:#FCD34D;font-size:12px;font-weight:600;">
                 College Seminar Hall Booking System
               </p>
-              <h1 style="margin:0;color:#FFFFFF;font-size:20px;line-height:1.35;font-weight:700;">
+              <h1 style="margin:0;color:#FFFFFF;font-size:19px;line-height:1.35;font-weight:700;">
                 AISSMS College of Engineering, Pune
               </h1>
-              <p style="margin:6px 0 0;color:#CBD5E1;font-size:12px;">
+              <p style="margin:4px 0 0;color:#CBD5E1;font-size:12px;">
                 Autonomous Institute Affiliated to SPPU &bull; NAAC A+ Accredited
               </p>
             </td>
@@ -278,19 +291,16 @@ def _render_email_shell(
 
           <!-- Status Banner -->
           <tr>
-            <td style="background-color:{style['panel_bg']};padding:22px 32px;border-bottom:1px solid {style['panel_border']};">
-              <div style="margin-bottom:10px;">
-                <span style="display:inline-block;padding:5px 12px;border-radius:9999px;font-size:11px;
-                             font-weight:700;letter-spacing:0.8px;text-transform:uppercase;
-                             background-color:{style['badge_bg']};color:{style['badge_color']};
-                             border:1px solid {style['badge_border']};">
-                  {style['badge_text']}
-                </span>
-              </div>
-              <h2 style="margin:0;color:#111827;font-size:19px;line-height:1.35;font-weight:700;">
+            <td style="background-color:{style['panel_bg']};padding:18px 28px;border-bottom:1px solid {style['panel_border']};">
+              <span style="display:inline-block;padding:4px 10px;border-radius:4px;font-size:11px;
+                           font-weight:700;background-color:{style['badge_bg']};color:{style['badge_color']};
+                           border:1px solid {style['badge_border']};margin-bottom:8px;">
+                {style['badge_text']}
+              </span>
+              <h2 style="margin:0;color:#111827;font-size:18px;line-height:1.35;font-weight:700;">
                 {safe_title}
               </h2>
-              <p style="margin:6px 0 0;color:#4B5563;font-size:14px;line-height:1.5;">
+              <p style="margin:4px 0 0;color:#4B5563;font-size:13px;line-height:1.5;">
                 {safe_subtitle}
               </p>
             </td>
@@ -298,11 +308,11 @@ def _render_email_shell(
 
           <!-- Main Body -->
           <tr>
-            <td style="padding:28px 32px;">
-              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#111827;font-weight:600;">
+            <td style="padding:24px 28px;">
+              <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#111827;font-weight:600;">
                 {safe_greeting}
               </p>
-              <div style="margin:0 0 20px;font-size:14px;line-height:1.65;color:#374151;">
+              <div style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#374151;">
                 {intro_html}
               </div>
 
@@ -310,42 +320,41 @@ def _render_email_shell(
 
               <!-- Booking Details Table -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-                     style="border:1px solid #E5E7EB;border-radius:8px;overflow:hidden;border-collapse:separate;border-spacing:0;">
+                     style="border:1px solid #E5E7EB;border-radius:6px;overflow:hidden;border-collapse:collapse;">
                 <tr>
-                  <td colspan="2" style="padding:12px 16px;background-color:#1B2A55;color:#FFFFFF;
-                                         font-size:13px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;">
+                  <td colspan="2" style="padding:10px 16px;background-color:#F1F5F9;color:#1B2A55;
+                                         font-size:13px;font-weight:700;border-bottom:1px solid #E5E7EB;">
                     Booking Details
                   </td>
                 </tr>
                 {rows_html}
               </table>
 
-              <div style="margin:22px 0 0;font-size:14px;line-height:1.65;color:#374151;">
+              <div style="margin:20px 0 0;font-size:14px;line-height:1.6;color:#374151;">
                 {closing_html}
               </div>
 
-              <!-- Portal Tracking CTA -->
-              <div style="margin:24px 0 4px;text-align:center;">
-                <a href="{safe_tracking_url}"
-                   style="display:inline-block;padding:12px 24px;background-color:#1B2A55;color:#FFFFFF;
-                          text-decoration:none;border-radius:8px;font-size:14px;font-weight:600;">
-                  View Booking Status Online
+              <!-- Plain Status Link (lighter & spam-friendlier than heavy CTA buttons) -->
+              <p style="margin:18px 0 0;font-size:13px;line-height:1.5;color:#4B5563;">
+                Check status online:
+                <a href="{safe_tracking_url}" style="color:#1B2A55;text-decoration:underline;">
+                  {safe_tracking_url}
                 </a>
-              </div>
+              </p>
             </td>
           </tr>
 
           <!-- Footer -->
           <tr>
-            <td style="background-color:#F9FAFB;padding:20px 32px;text-align:center;border-top:1px solid #E5E7EB;">
-              <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:#1B2A55;">
-                College Seminar Hall Booking System
+            <td style="background-color:#F9FAFB;padding:16px 28px;border-top:1px solid #E5E7EB;">
+              <p style="margin:0 0 3px;font-size:12px;font-weight:700;color:#1B2A55;">
+                AISSMS College of Engineering, Pune
               </p>
-              <p style="margin:0 0 6px;font-size:12px;line-height:1.5;color:#6B7280;">
-                AISSMS College of Engineering, 1 Kennedy Road, Near R.T.O., Pune &ndash; 411001
+              <p style="margin:0 0 3px;font-size:12px;line-height:1.5;color:#6B7280;">
+                1 Kennedy Road, Near R.T.O., Pune &ndash; 411001
               </p>
               <p style="margin:0;font-size:12px;line-height:1.5;color:#6B7280;">
-                Administration Contact: {safe_contact}
+                Contact: {safe_contact}
               </p>
             </td>
           </tr>
@@ -581,10 +590,9 @@ def _send_via_resend_sync(
         "html": html_body,
         "text": text_body,
     }
-    if config["admin_email"]:
-        reply_to_addr, reply_err = _normalize_recipient(config["admin_email"])
-        if reply_to_addr and not reply_err:
-            params["reply_to"] = reply_to_addr
+    reply_to_addr = _optional_reply_to(config, _extract_sender_email(config["from_email"]))
+    if reply_to_addr:
+        params["reply_to"] = reply_to_addr
 
     booking_uid = str(booking.get("id") or _booking_display_id(booking))
     options: resend.Emails.SendOptions = {
@@ -678,10 +686,9 @@ def _send_via_smtp_sync(
     msg["Auto-Submitted"] = "auto-generated"
     msg["X-Auto-Response-Suppress"] = "All"
 
-    if config["admin_email"]:
-        reply_to_addr, reply_err = _normalize_recipient(config["admin_email"])
-        if reply_to_addr and not reply_err:
-            msg["Reply-To"] = reply_to_addr
+    reply_to_addr = _optional_reply_to(config, from_email)
+    if reply_to_addr:
+        msg["Reply-To"] = reply_to_addr
 
     msg.attach(MIMEText(text_body, "plain", "utf-8"))
     msg.attach(MIMEText(html_body, "html", "utf-8"))
@@ -840,10 +847,9 @@ def _send_via_apps_script_sync(
         "text": text_body,
         "from_name": config["smtp_from_name"] or "AISSMS Hall Booking",
     }
-    if config["admin_email"]:
-        reply_to_addr, reply_err = _normalize_recipient(config["admin_email"])
-        if reply_to_addr and not reply_err:
-            payload["reply_to"] = reply_to_addr
+    reply_to_addr = _optional_reply_to(config, _extract_sender_email(config["smtp_from_email"]))
+    if reply_to_addr:
+        payload["reply_to"] = reply_to_addr
 
     booking_uid = str(booking.get("id") or _booking_display_id(booking))
     max_transient_attempts = 3

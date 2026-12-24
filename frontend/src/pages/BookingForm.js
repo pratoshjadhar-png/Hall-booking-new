@@ -51,6 +51,14 @@ const DEPARTMENTS = [
   "Other / External"
 ];
 
+const getLocalTodayDate = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
 const BookingForm = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -104,7 +112,11 @@ const BookingForm = () => {
     const newErrors = {};
 
     if (!formData.hall_name) newErrors.hall_name = "Please select a seminar hall.";
-    if (!formData.date) newErrors.date = "Please select a booking date.";
+    if (!formData.date) {
+      newErrors.date = "Please select a booking date.";
+    } else if (formData.date < getLocalTodayDate()) {
+      newErrors.date = "Booking date cannot be in the past.";
+    }
     if (!formData.time_from) newErrors.time_from = "Start time is required.";
     if (!formData.time_to) newErrors.time_to = "End time is required.";
     if (formData.time_from && formData.time_to && formData.time_from >= formData.time_to) {
@@ -353,7 +365,7 @@ const BookingForm = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Event Date *</label>
-                    <input data-testid="date-input" type="date" name="date" value={formData.date} onChange={handleChange} min={new Date().toISOString().split("T")[0]} className={`w-full h-12 px-3 rounded-xl border ${errors.date ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                    <input data-testid="date-input" type="date" name="date" value={formData.date} onChange={handleChange} min={getLocalTodayDate()} className={`w-full h-12 px-3 rounded-xl border ${errors.date ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
                     {errors.date && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.date}</p>}
                   </div>
                   <div>

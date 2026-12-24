@@ -63,6 +63,7 @@ def reset_test_db_and_env(monkeypatch):
 
     sync_client = MongoClient(TEST_MONGO_URL, serverSelectionTimeoutMS=5000)
     sync_client.drop_database(TEST_DB_NAME)
+    server._RATE_LIMIT_BUCKETS.clear()
 
     yield sync_client[TEST_DB_NAME]
 
@@ -873,6 +874,97 @@ def test_14_apps_script_provider_send_errors_retry_and_validation(
         )
     assert bad_secret["status"] == "failed"
     assert "Invalid secret" in bad_secret["error"]
+
+
+def test_15_past_date_rejected_jwt_expiry_status_masking_and_rate_limit(
+    client: TestClient,
+    admin_headers: Dict[str, str],
+):
+    from datetime import datetime, timedelta, timezone
+    import jwt as pyjwt
+
+    # 1. Past-date booking is rejected with 422
+    past_resp = client.post(
+        "/api/bookings",
+        json=_sample_booking_payload(date="2020-01-01"),
+    )
+    assert past_resp.status_code == 422
+
+    # 2. Expired JWT token is rejected with 401
+    expired_token = pyjwt.encode(
+        {
+            "email": "admin.tester@aissmscoe.edu.in",
+            "name": "Hall Administrator",
+            "exp": datetime.now(timezone.utc) - timedelta(minutes=5),
+        },
+        server.JWT_SECRET,
+        algorithm=server.JWT_ALGORITHM,
+    )
+    exp_resp = client.get(
+        "/api/auth/verify",
+        headers={"Authorization": f"Bearer {expired_token}"},
+    )
+    assert exp_resp.status_code == 401
+
+    # 3. Public status check masks PII while preserving rejection_reason
+    with patch.object(resend.Emails, "send", side_effect=FakeResendRecorder()):
+        created = client.post("/api/bookings", json=_sample_booking_payload(date="2027-05-01")).json()
+        ref_id = created["booking_ref_id"]
+
+    public_check = client.get(f"/api/bookings/check/{ref_id}")
+    assert public_check.status_code == 200
+    pub = public_check.json()
+    assert pub["email"] == "a***@aissmscoe.edu.in"
+    assert pub["mobile"] == "******3210"
+    assert pub["email_notifications"] is None
+
+    admin_check = client.get(f"/api/bookings/check/{ref_id}", headers=admin_headers)
+    assert admin_check.status_code == 200
+    assert admin_check.json()["email"] == "ananya.deshmukh@aissmscoe.edu.in"
+
+    # 4. Login rate limiter blocks excessive brute-force attempts with 429
+    for _ in range(20):
+        r = client.post(
+            "/api/auth/login",
+            json={"email": "admin.tester@aissmscoe.edu.in", "password": "wrong-password"},
+        )
+        assert r.status_code == 401
+    limited = client.post(
+        "/api/auth/login",
+        json={"email": "admin.tester@aissmscoe.edu.in", "password": "wrong-password"},
+    )
+    assert limited.status_code == 429
+
+
+def test_16_reply_to_omitted_when_same_as_sender_and_clean_html():
+    assert (
+        email_service._optional_reply_to(
+            {"admin_email": "hallbookingaissms@gmail.com"},
+            "HALLBOOKINGAISSMS@gmail.com",
+        )
+        is None
+    )
+    assert (
+        email_service._optional_reply_to(
+            {"admin_email": "principal@aissmscoe.com"},
+            "hallbookingaissms@gmail.com",
+        )
+        == "principal@aissmscoe.com"
+    )
+    assert email_service._optional_reply_to({"admin_email": "bad-email"}, "a@b.com") is None
+
+    sample = _sample_booking_payload(id="html-clean-01", booking_ref_id="42")
+    _subj, html_body, text_body = email_service.build_email_content(
+        booking=sample,
+        event_type="submitted",
+        app_base_url="https://aissmshallbooking.vercel.app",
+        admin_email="hallbookingaissms@gmail.com",
+    )
+    assert "box-shadow" not in html_body
+    assert "https://aissmshallbooking.vercel.app/check-status?id=42" in html_body
+    assert "https://aissmshallbooking.vercel.app/check-status?id=42" in text_body
+    assert "View Booking Status Online" not in html_body
+
 
 
 

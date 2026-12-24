@@ -1,5 +1,6 @@
+from collections import defaultdict
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Body
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Body, Request
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -7,18 +8,20 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo import ReturnDocument
 import os
 import re
+import time
 import uuid
 import logging
 import certifi
 from pathlib import Path
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator, model_validator
 from typing import Any, Dict, List, Optional
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
 from io import BytesIO
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.utils import get_column_letter
 
 # Load .env BEFORE importing email_service without clobbering runtime env vars
 ROOT_DIR = Path(__file__).parent
@@ -49,6 +52,11 @@ db = client[os.environ["DB_NAME"]]
 # JWT and Password
 JWT_SECRET = os.environ.get("JWT_SECRET", "your-secret-key-change-in-production")
 JWT_ALGORITHM = "HS256"
+JWT_EXPIRE_HOURS = int(os.environ.get("JWT_EXPIRE_HOURS", "24"))
+IST_TZ = timezone(timedelta(hours=5, minutes=30))
+
+# Lightweight in-memory sliding-window rate limiter for sensitive endpoints
+_RATE_LIMIT_BUCKETS: Dict[str, List[float]] = defaultdict(list)
 
 # Create the main app with lifespan handler to close MongoDB cleanly
 @asynccontextmanager
@@ -131,9 +139,11 @@ class BookingCreate(BaseModel):
     def validate_date(cls, value: str) -> str:
         text = value.strip()
         try:
-            datetime.strptime(text, "%Y-%m-%d")
+            parsed = datetime.strptime(text, "%Y-%m-%d").date()
         except ValueError as exc:
             raise ValueError("date must be in YYYY-MM-DD format") from exc
+        if parsed < datetime.now(IST_TZ).date():
+            raise ValueError("Booking date cannot be in the past")
         return text
 
     @field_validator("time_from", "time_to")
@@ -238,7 +248,36 @@ def get_password_hash(password):
 
 
 def create_access_token(data: dict):
-    return jwt.encode(data, JWT_SECRET, algorithm=JWT_ALGORITHM)
+    now = datetime.now(timezone.utc)
+    payload = {
+        **data,
+        "iat": now,
+        "exp": now + timedelta(hours=JWT_EXPIRE_HOURS),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _enforce_rate_limit(request: Request, bucket: str, limit: int, window_seconds: int = 300) -> None:
+    if os.environ.get("DISABLE_RATE_LIMIT", "").strip().lower() == "true":
+        return
+    now = time.monotonic()
+    key = f"{bucket}:{_client_ip(request)}"
+    recent = [ts for ts in _RATE_LIMIT_BUCKETS[key] if now - ts < window_seconds]
+    if len(recent) >= limit:
+        _RATE_LIMIT_BUCKETS[key] = recent
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a few minutes and try again.",
+        )
+    recent.append(now)
+    _RATE_LIMIT_BUCKETS[key] = recent
 
 
 def verify_token(token: str):
@@ -287,6 +326,23 @@ async def get_optional_admin(authorization: Optional[str] = Header(None, alias="
     return await db.admins.find_one({"email": email}, {"_id": 0})
 
 
+def _mask_email(email: Optional[str]) -> Optional[str]:
+    if not email or "@" not in email:
+        return None
+    local, domain = email.split("@", 1)
+    prefix = local[0] if local else "*"
+    return f"{prefix}***@{domain}"
+
+
+def _mask_mobile(mobile: Optional[str]) -> Optional[str]:
+    if not mobile:
+        return None
+    digits = str(mobile).strip()
+    if len(digits) <= 4:
+        return "*" * len(digits)
+    return ("*" * (len(digits) - 4)) + digits[-4:]
+
+
 def _redact_booking_for_public(doc: Dict[str, Any]) -> Dict[str, Any]:
     """Strip personal contact details and admin/email metadata for unauthenticated list responses."""
     public_doc = dict(doc)
@@ -304,6 +360,24 @@ def _redact_booking_for_public(doc: Dict[str, Any]) -> Dict[str, Any]:
     ):
         public_doc[field] = None
     return public_doc
+
+
+def _redact_booking_for_status_check(doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Mask contact info and hide internal audit/email logs on public status lookup."""
+    safe_doc = dict(doc)
+    safe_doc["email"] = _mask_email(doc.get("email"))
+    safe_doc["mobile"] = _mask_mobile(doc.get("mobile"))
+    for field in (
+        "approved_by",
+        "rejected_by",
+        "email_notifications",
+        "last_email_status",
+        "last_email_type",
+        "last_email_error",
+        "last_email_at",
+    ):
+        safe_doc[field] = None
+    return safe_doc
 
 
 def _email_tracking_patch(notification_type: str, delivery: Dict[str, Any]) -> Dict[str, Any]:
@@ -344,9 +418,11 @@ async def health_check():
 # Admin Auth Routes
 @api_router.post("/auth/register")
 async def register_admin(
+    request: Request,
     admin: AdminCreate,
     authorization: Optional[str] = Header(None, alias="Authorization"),
 ):
+    _enforce_rate_limit(request, "auth_register", limit=15, window_seconds=300)
     normalized_email = str(admin.email).strip().lower()
     allow_open = os.environ.get("ALLOW_ADMIN_REGISTRATION", "false").strip().lower() == "true"
     admin_count = await db.admins.count_documents({})
@@ -380,7 +456,8 @@ async def register_admin(
 
 
 @api_router.post("/auth/login")
-async def login_admin(credentials: AdminLogin):
+async def login_admin(request: Request, credentials: AdminLogin):
+    _enforce_rate_limit(request, "auth_login", limit=20, window_seconds=300)
     normalized_email = str(credentials.email).strip().lower()
     admin = await db.admins.find_one({"email": normalized_email}, {"_id": 0})
     if not admin:
@@ -400,7 +477,8 @@ async def verify_auth(admin=Depends(get_current_admin)):
 
 # Booking Routes
 @api_router.post("/bookings", response_model=BookingResponse)
-async def create_booking(booking: BookingCreate):
+async def create_booking(request: Request, booking: BookingCreate):
+    _enforce_rate_limit(request, "create_booking", limit=25, window_seconds=300)
     # Check for conflicts with active (pending or approved) bookings
     conflicts = await db.bookings.find_one({
         "hall_name": booking.hall_name,
@@ -413,12 +491,20 @@ async def create_booking(booking: BookingCreate):
     if conflicts:
         raise HTTPException(status_code=400, detail="Time slot already booked")
 
-    # Generate unique 2-digit booking reference ID for today
+    # Generate unique 2-digit booking reference ID for today without colliding after deletions
     today = datetime.now(timezone.utc).date().isoformat()
-    count = await db.bookings.count_documents({
-        "created_at": {"$regex": f"^{today}"}
-    })
-    booking_ref_id = str((count + 1) % 100).zfill(2)
+    today_docs = await db.bookings.find(
+        {"created_at": {"$regex": f"^{today}"}},
+        {"_id": 0, "booking_ref_id": 1},
+    ).to_list(200)
+    used_refs = {str(d.get("booking_ref_id") or "") for d in today_docs}
+    candidate_num = (len(today_docs) + 1) % 100
+    booking_ref_id = str(candidate_num).zfill(2)
+    for _ in range(100):
+        if booking_ref_id not in used_refs:
+            break
+        candidate_num = (candidate_num + 1) % 100
+        booking_ref_id = str(candidate_num).zfill(2)
 
     booking_id = str(uuid.uuid4())
     booking_doc: Dict[str, Any] = {
@@ -475,7 +561,10 @@ async def get_bookings(
 
 
 @api_router.get("/bookings/check/{ref_id}", response_model=BookingResponse)
-async def check_booking_status(ref_id: str):
+async def check_booking_status(
+    ref_id: str,
+    authorization: Optional[str] = Header(None, alias="Authorization"),
+):
     if len(ref_id) != 2 or not ref_id.isdigit():
         raise HTTPException(status_code=400, detail="Invalid booking reference ID. Must be 2 digits.")
 
@@ -488,7 +577,10 @@ async def check_booking_status(ref_id: str):
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found with this reference ID")
 
-    return BookingResponse(**booking)
+    admin = await get_optional_admin(authorization)
+    if admin:
+        return BookingResponse(**booking)
+    return BookingResponse(**_redact_booking_for_status_check(booking))
 
 
 @api_router.get("/bookings/availability")
@@ -669,13 +761,19 @@ async def update_booking(
     if not update_data:
         raise HTTPException(status_code=400, detail="No fields to update")
 
-    result = await db.bookings.update_one(
+    existing = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Booking not found")
+
+    new_time_from = update_data.get("time_from", existing.get("time_from"))
+    new_time_to = update_data.get("time_to", existing.get("time_to"))
+    if new_time_from and new_time_to and new_time_from >= new_time_to:
+        raise HTTPException(status_code=400, detail="time_to must be later than time_from")
+
+    await db.bookings.update_one(
         {"id": booking_id},
         {"$set": update_data},
     )
-
-    if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Booking not found")
 
     booking = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
     return BookingResponse(**booking)
@@ -747,7 +845,7 @@ async def export_bookings(admin=Depends(get_current_admin)):
         ws.cell(row=row, column=16, value=booking.get("last_email_status", "") or "")
 
     for col in range(1, len(headers) + 1):
-        ws.column_dimensions[chr(64 + col)].width = 18
+        ws.column_dimensions[get_column_letter(col)].width = 18
 
     excel_file = BytesIO()
     wb.save(excel_file)
