@@ -18,13 +18,13 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGINS
-        value: https://aissmshallbooking.vercel.app,https://aissmshallbooking-1sant3dip-pratoshjadhar-pngs-projects.vercel.app
+        value: https://www.aissmshallbooking.online,https://aissmshallbooking.online,https://aissmshallbooking.vercel.app
       - key: APP_BASE_URL
-        value: https://aissmshallbooking.vercel.app
+        value: https://www.aissmshallbooking.online
       - key: ALLOW_ADMIN_REGISTRATION
         value: "false"
       - key: EMAIL_PROVIDER
-        value: apps_script
+        value: resend
       - key: ADMIN_EMAIL
         sync: false
       - key: APPS_SCRIPT_URL
@@ -36,4 +36,4 @@ services:
       - key: RESEND_API_KEY
         sync: false
       - key: BOOKING_FROM_EMAIL
-        sync: false
+        value: AISSMS Hall Booking <bookings@mail.aissmshallbooking.online>
