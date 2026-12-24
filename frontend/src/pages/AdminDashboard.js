@@ -280,6 +280,7 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      window.URL.revokeObjectURL(url);
 
       toast.success("Excel report exported successfully");
     } catch (error) {
@@ -320,6 +321,10 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
         : "";
 
     const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      toast.error("Popup blocked. Please allow popups for this site to print the booking slip.");
+      return;
+    }
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
@@ -508,14 +513,15 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
   }, [bookings]);
 
   const filteredBookings = useMemo(() => {
+    const q = searchQuery.toLowerCase();
     return bookings.filter((b) => {
       const matchSearch =
-        searchQuery === "" ||
-        b.faculty_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.purpose.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        b.booking_ref_id.includes(searchQuery) ||
-        b.hall_name.toLowerCase().includes(searchQuery.toLowerCase());
+        q === "" ||
+        (b.faculty_name || "").toLowerCase().includes(q) ||
+        (b.department || "").toLowerCase().includes(q) ||
+        (b.purpose || "").toLowerCase().includes(q) ||
+        String(b.booking_ref_id || "").includes(searchQuery) ||
+        (b.hall_name || "").toLowerCase().includes(q);
 
       const matchHall =
         selectedHallFilter === "all" || b.hall_name === selectedHallFilter;

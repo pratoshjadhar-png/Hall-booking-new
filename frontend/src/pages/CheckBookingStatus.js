@@ -322,7 +322,7 @@ const CheckBookingStatus = () => {
                   </span>
                   <p className="text-sm font-semibold text-slate-900 mt-0.5 flex items-center gap-1.5">
                     <Mail size={14} className="text-slate-400" />
-                    <span>{booking.email}</span>
+                    <span>{booking.email || "—"}</span>
                   </p>
                 </div>
 
@@ -332,7 +332,7 @@ const CheckBookingStatus = () => {
                   </span>
                   <p className="text-sm font-semibold text-slate-900 mt-0.5 flex items-center gap-1.5">
                     <Phone size={14} className="text-slate-400" />
-                    <span>{booking.mobile}</span>
+                    <span>{booking.mobile || "—"}</span>
                   </p>
                 </div>
               </div>

@@ -133,7 +133,7 @@ def test_1_booking_submission_sends_confirmation_email(client: TestClient, reset
     assert len(recorder.calls) == 1
     sent_params = recorder.calls[0]["params"]
     assert sent_params["to"] == ["ananya.deshmukh@aissmscoe.edu.in"]
-    assert sent_params["subject"] == f"Seminar Hall Booking Request Received – {ref_id}"
+    assert sent_params["subject"] == f"Seminar Hall Booking Request Received - {ref_id}"
 
     for expected_snippet in (
         "Dear Dr. Ananya Deshmukh,",
@@ -187,7 +187,7 @@ def test_2_admin_approval_sends_approval_email_and_records_audit(
 
     assert len(recorder.calls) == 2
     sent_params = recorder.calls[1]["params"]
-    assert sent_params["subject"] == f"Seminar Hall Booking Approved – {ref_id}"
+    assert sent_params["subject"] == f"Seminar Hall Booking Approved - {ref_id}"
     for expected_snippet in (
         "Dear Dr. Ananya Deshmukh,",
         "Great news! Your seminar hall booking request has been APPROVED.",
@@ -243,7 +243,7 @@ def test_3_admin_rejection_requires_reason_and_sends_rejection_email(
 
     assert len(recorder.calls) == 2
     sent_params = recorder.calls[1]["params"]
-    assert sent_params["subject"] == f"Seminar Hall Booking Request Rejected – {ref_id}"
+    assert sent_params["subject"] == f"Seminar Hall Booking Request Rejected - {ref_id}"
     for expected_snippet in (
         "Dear Dr. Ananya Deshmukh,",
         "We regret to inform you that your seminar hall booking request has been REJECTED.",

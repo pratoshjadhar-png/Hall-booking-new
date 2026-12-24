@@ -266,41 +266,35 @@ def _render_email_shell(
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{safe_title}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1F2937;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F8FAFC;padding:24px 12px;">
+<body style="margin:0;padding:0;background-color:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1F2937;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:16px 12px;">
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-               style="max-width:600px;background-color:#FFFFFF;border-radius:8px;overflow:hidden;
-                      border:1px solid #E2E8F0;">
+               style="max-width:580px;background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:6px;">
 
           <!-- Institution Header -->
           <tr>
-            <td style="background-color:#1B2A55;padding:22px 28px;border-bottom:3px solid #C41E24;">
-              <p style="margin:0 0 2px;color:#FCD34D;font-size:12px;font-weight:600;">
-                College Seminar Hall Booking System
-              </p>
-              <h1 style="margin:0;color:#FFFFFF;font-size:19px;line-height:1.35;font-weight:700;">
+            <td style="padding:18px 24px;border-bottom:2px solid #C41E24;">
+              <p style="margin:0;color:#1B2A55;font-size:16px;font-weight:700;">
                 AISSMS College of Engineering, Pune
-              </h1>
-              <p style="margin:4px 0 0;color:#CBD5E1;font-size:12px;">
-                Autonomous Institute Affiliated to SPPU &bull; NAAC A+ Accredited
+              </p>
+              <p style="margin:3px 0 0;color:#6B7280;font-size:12px;">
+                College Seminar Hall Booking System
               </p>
             </td>
           </tr>
 
           <!-- Status Banner -->
           <tr>
-            <td style="background-color:{style['panel_bg']};padding:18px 28px;border-bottom:1px solid {style['panel_border']};">
-              <span style="display:inline-block;padding:4px 10px;border-radius:4px;font-size:11px;
-                           font-weight:700;background-color:{style['badge_bg']};color:{style['badge_color']};
-                           border:1px solid {style['badge_border']};margin-bottom:8px;">
-                {style['badge_text']}
-              </span>
-              <h2 style="margin:0;color:#111827;font-size:18px;line-height:1.35;font-weight:700;">
+            <td style="background-color:{style['panel_bg']};padding:14px 24px;border-bottom:1px solid {style['panel_border']};">
+              <p style="margin:0 0 4px;font-size:12px;font-weight:700;color:{style['badge_color']};">
+                Status: {style['badge_text']}
+              </p>
+              <h2 style="margin:0;color:#111827;font-size:17px;line-height:1.35;font-weight:700;">
                 {safe_title}
               </h2>
-              <p style="margin:4px 0 0;color:#4B5563;font-size:13px;line-height:1.5;">
+              <p style="margin:3px 0 0;color:#4B5563;font-size:13px;">
                 {safe_subtitle}
               </p>
             </td>
@@ -308,11 +302,11 @@ def _render_email_shell(
 
           <!-- Main Body -->
           <tr>
-            <td style="padding:24px 28px;">
-              <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#111827;font-weight:600;">
+            <td style="padding:20px 24px;">
+              <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#111827;font-weight:600;">
                 {safe_greeting}
               </p>
-              <div style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#374151;">
+              <div style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">
                 {intro_html}
               </div>
 
@@ -320,41 +314,28 @@ def _render_email_shell(
 
               <!-- Booking Details Table -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-                     style="border:1px solid #E5E7EB;border-radius:6px;overflow:hidden;border-collapse:collapse;">
-                <tr>
-                  <td colspan="2" style="padding:10px 16px;background-color:#F1F5F9;color:#1B2A55;
-                                         font-size:13px;font-weight:700;border-bottom:1px solid #E5E7EB;">
-                    Booking Details
-                  </td>
-                </tr>
+                     style="border:1px solid #E5E7EB;border-collapse:collapse;">
                 {rows_html}
               </table>
 
-              <div style="margin:20px 0 0;font-size:14px;line-height:1.6;color:#374151;">
+              <div style="margin:18px 0 0;font-size:14px;line-height:1.6;color:#374151;">
                 {closing_html}
               </div>
 
-              <!-- Plain Status Link (lighter & spam-friendlier than heavy CTA buttons) -->
-              <p style="margin:18px 0 0;font-size:13px;line-height:1.5;color:#4B5563;">
-                Check status online:
-                <a href="{safe_tracking_url}" style="color:#1B2A55;text-decoration:underline;">
-                  {safe_tracking_url}
-                </a>
+              <p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#4B5563;">
+                Track status: {safe_tracking_url}
               </p>
             </td>
           </tr>
 
           <!-- Footer -->
           <tr>
-            <td style="background-color:#F9FAFB;padding:16px 28px;border-top:1px solid #E5E7EB;">
-              <p style="margin:0 0 3px;font-size:12px;font-weight:700;color:#1B2A55;">
+            <td style="background-color:#F9FAFB;padding:14px 24px;border-top:1px solid #E5E7EB;">
+              <p style="margin:0 0 2px;font-size:12px;font-weight:600;color:#1B2A55;">
                 AISSMS College of Engineering, Pune
               </p>
-              <p style="margin:0 0 3px;font-size:12px;line-height:1.5;color:#6B7280;">
-                1 Kennedy Road, Near R.T.O., Pune &ndash; 411001
-              </p>
               <p style="margin:0;font-size:12px;line-height:1.5;color:#6B7280;">
-                Contact: {safe_contact}
+                1 Kennedy Road, Near R.T.O., Pune - 411001 | Contact: {safe_contact}
               </p>
             </td>
           </tr>
@@ -394,7 +375,7 @@ def build_email_content(
     admin_contact = admin_email or "principal@aissmscoe.com"
 
     if event_type == "submitted":
-        subject = f"Seminar Hall Booking Request Received – {booking_id}"
+        subject = f"Seminar Hall Booking Request Received - {booking_id}"
         rows = [
             ("Booking ID", booking_id, None),
             ("Name", booker_name, None),
@@ -448,7 +429,7 @@ def build_email_content(
         return subject, html_body, text_body
 
     if event_type == "approved":
-        subject = f"Seminar Hall Booking Approved – {booking_id}"
+        subject = f"Seminar Hall Booking Approved - {booking_id}"
         rows = [
             ("Booking ID", booking_id, None),
             ("Name", booker_name, None),
@@ -495,7 +476,7 @@ def build_email_content(
         return subject, html_body, text_body
 
     if event_type == "rejected":
-        subject = f"Seminar Hall Booking Request Rejected – {booking_id}"
+        subject = f"Seminar Hall Booking Request Rejected - {booking_id}"
         rows = [
             ("Booking ID", booking_id, None),
             ("Seminar Hall", hall_name, None),
