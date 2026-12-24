@@ -34,8 +34,8 @@ const CheckBookingStatus = () => {
   const [booking, setBooking] = useState(null);
 
   const fetchStatus = useCallback(async (idToSearch) => {
-    const id = (idToSearch || bookingId).trim();
-    if (id.length !== 2) {
+    const id = String(idToSearch || "").trim();
+    if (!/^\d{2}$/.test(id)) {
       toast.error("Please enter a valid 2-digit booking ID");
       return;
     }
@@ -44,7 +44,7 @@ const CheckBookingStatus = () => {
     setBooking(null);
 
     try {
-      const response = await axios.get(`${API}/bookings/check/${id}`);
+      const response = await axios.get(`${API}/bookings/check/${id}`, { timeout: 15000 });
       setBooking(response.data);
     } catch (error) {
       if (error.response?.status === 404) {
@@ -55,17 +55,18 @@ const CheckBookingStatus = () => {
     } finally {
       setLoading(false);
     }
-  }, [bookingId]);
+  }, []);
 
   useEffect(() => {
-    if (initialId && initialId.length === 2) {
+    if (initialId && /^\d{2}$/.test(initialId)) {
+      setBookingId(initialId);
       fetchStatus(initialId);
     }
   }, [initialId, fetchStatus]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    fetchStatus();
+    fetchStatus(bookingId);
   };
 
   const normalizedStatus = (status) => String(status || "pending").toLowerCase();
@@ -119,11 +120,12 @@ const CheckBookingStatus = () => {
         <div className="bg-white rounded-3xl border border-slate-200 shadow-md p-6 sm:p-8 mb-8">
           <form onSubmit={handleSearch} className="flex flex-col sm:flex-row items-center gap-4">
             <div className="flex-1 w-full">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 block">
+              <label htmlFor="booking-ref-id-input" className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 block">
                 Booking Reference ID (2 Digits)
               </label>
               <div className="relative">
                 <input
+                  id="booking-ref-id-input"
                   data-testid="booking-id-input"
                   type="text"
                   value={bookingId}

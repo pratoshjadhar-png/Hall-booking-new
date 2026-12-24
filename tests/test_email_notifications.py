@@ -966,6 +966,112 @@ def test_16_reply_to_omitted_when_same_as_sender_and_clean_html():
     assert "View Booking Status Online" not in html_body
 
 
+def test_17_update_validation_conflicts_date_query_and_security_headers(
+    client: TestClient,
+    admin_headers: Dict[str, str],
+):
+    # 1. Security headers present on API responses
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.headers.get("x-content-type-options") == "nosniff"
+    assert health.headers.get("x-frame-options") == "DENY"
+    assert health.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+
+    # 2. Invalid date query parameter rejected with 400
+    assert client.get("/api/bookings/availability?date=not-a-date").status_code == 400
+    assert client.get("/api/bookings?date=2027/01/01").status_code == 400
+
+    # 3. Excessively long fields rejected with 422
+    assert client.post("/api/bookings", json=_sample_booking_payload(purpose="A" * 1001)).status_code == 422
+    assert client.post("/api/bookings", json=_sample_booking_payload(faculty_name="B" * 121)).status_code == 422
+
+    # 4. PUT /api/bookings/{id} validates fields and prevents conflicting time updates
+    with patch.object(resend.Emails, "send", side_effect=FakeResendRecorder()):
+        b1 = client.post(
+            "/api/bookings",
+            json=_sample_booking_payload(date="2027-06-10", time_from="09:00", time_to="11:00"),
+        ).json()
+        b2 = client.post(
+            "/api/bookings",
+            json=_sample_booking_payload(date="2027-06-10", time_from="13:00", time_to="15:00"),
+        ).json()
+
+    assert (
+        client.put(
+            f"/api/bookings/{b2['id']}",
+            json={"purpose": "   "},
+            headers=admin_headers,
+        ).status_code
+        == 422
+    )
+    assert (
+        client.put(
+            f"/api/bookings/{b2['id']}",
+            json={"date": "bad-date"},
+            headers=admin_headers,
+        ).status_code
+        == 422
+    )
+    # Conflict with b1 must return 409
+    conflict_put = client.put(
+        f"/api/bookings/{b2['id']}",
+        json={"time_from": "10:00", "time_to": "12:00"},
+        headers=admin_headers,
+    )
+    assert conflict_put.status_code == 409
+    assert "conflicts" in conflict_put.json()["detail"].lower()
+
+    # Non-conflicting adjacent slot update succeeds
+    ok_put = client.put(
+        f"/api/bookings/{b2['id']}",
+        json={"time_from": "11:00", "time_to": "13:00", "purpose": "Updated Adjacent Session"},
+        headers=admin_headers,
+    )
+    assert ok_put.status_code == 200
+    assert ok_put.json()["time_from"] == "11:00"
+    assert ok_put.json()["purpose"] == "Updated Adjacent Session"
+
+    # Unauthenticated export blocked, authenticated export neutralizes Excel formula injection
+    assert client.get("/api/bookings/export").status_code == 401
+    assert (
+        client.put(
+            f"/api/bookings/{b1['id']}",
+            json={"purpose": "=SUM(A1:A2)"},
+            headers=admin_headers,
+        ).status_code
+        == 200
+    )
+    export_resp = client.get("/api/bookings/export", headers=admin_headers)
+    assert export_resp.status_code == 200
+    from io import BytesIO
+    from openpyxl import load_workbook
+
+    wb = load_workbook(BytesIO(export_resp.content))
+    ws = wb.active
+    purposes = [ws.cell(row=r, column=10).value for r in range(2, ws.max_row + 1)]
+    assert "'=SUM(A1:A2)" in purposes
+
+
+def test_18_resend_transient_retry_reuses_same_idempotency_key():
+    calls: List[Dict[str, Any]] = []
+
+    def flaky_send(params, options=None):
+        calls.append({"params": params, "options": options})
+        if len(calls) == 1:
+            raise ConnectionError("temporary network blip")
+        return {"id": "re_retry_ok_001"}
+
+    sample = _sample_booking_payload(id="resend-idem-01", booking_ref_id="64")
+    with patch.object(resend.Emails, "send", side_effect=flaky_send), patch("email_service.time.sleep"):
+        res = email_service._dispatch_email_sync(booking=sample, event_type="submitted", attempt=1)
+
+    assert res["status"] == "sent"
+    assert res["provider_id"] == "re_retry_ok_001"
+    assert len(calls) == 2
+    assert calls[0]["options"]["idempotency_key"] == calls[1]["options"]["idempotency_key"]
+    assert "hallbooking-resend-idem-01-submitted-attempt-1" == calls[0]["options"]["idempotency_key"]
+
+
 
 
 

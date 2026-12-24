@@ -66,7 +66,6 @@ const BookingForm = () => {
   const [loading, setLoading] = useState(false);
   const [bookingSuccess, setBookingSuccess] = useState(null);
 
-  const initialHall = searchParams.get("hall") || "CITP Hall";
   const initialDate = searchParams.get("date") || "";
 
   const [formData, setFormData] = useState({
@@ -158,6 +157,7 @@ const BookingForm = () => {
 
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
+    if (loading) return;
 
     if (!validateForm()) {
       toast.error("Please fill in all required fields marked in red.");
@@ -176,7 +176,7 @@ const BookingForm = () => {
         mobile: formData.mobile.trim(),
         email: formData.email.trim(),
       };
-      const response = await axios.post(`${API}/bookings`, payload);
+      const response = await axios.post(`${API}/bookings`, payload, { timeout: 20000 });
       setBookingSuccess(response.data);
       if (response.data.last_email_status === "failed") {
         toast.warning("Booking saved, but confirmation email could not be sent right now.");
@@ -364,19 +364,19 @@ const BookingForm = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Event Date *</label>
-                    <input data-testid="date-input" type="date" name="date" value={formData.date} onChange={handleChange} min={getLocalTodayDate()} className={`w-full h-12 px-3 rounded-xl border ${errors.date ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
-                    {errors.date && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.date}</p>}
+                    <label htmlFor="booking-date" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Event Date *</label>
+                    <input id="booking-date" data-testid="date-input" type="date" name="date" value={formData.date} onChange={handleChange} min={getLocalTodayDate()} aria-invalid={!!errors.date} className={`w-full h-12 px-3 rounded-xl border ${errors.date ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                    {errors.date && <p role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.date}</p>}
                   </div>
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">From (Start Time) *</label>
-                    <input data-testid="time-from-input" type="time" name="time_from" value={formData.time_from} onChange={handleChange} className={`w-full h-12 px-3 rounded-xl border ${errors.time_from ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
-                    {errors.time_from && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.time_from}</p>}
+                    <label htmlFor="booking-time-from" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">From (Start Time) *</label>
+                    <input id="booking-time-from" data-testid="time-from-input" type="time" name="time_from" value={formData.time_from} onChange={handleChange} aria-invalid={!!errors.time_from} className={`w-full h-12 px-3 rounded-xl border ${errors.time_from ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                    {errors.time_from && <p role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.time_from}</p>}
                   </div>
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">To (End Time) *</label>
-                    <input data-testid="time-to-input" type="time" name="time_to" value={formData.time_to} onChange={handleChange} className={`w-full h-12 px-3 rounded-xl border ${errors.time_to ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
-                    {errors.time_to && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.time_to}</p>}
+                    <label htmlFor="booking-time-to" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">To (End Time) *</label>
+                    <input id="booking-time-to" data-testid="time-to-input" type="time" name="time_to" value={formData.time_to} onChange={handleChange} aria-invalid={!!errors.time_to} className={`w-full h-12 px-3 rounded-xl border ${errors.time_to ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                    {errors.time_to && <p role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.time_to}</p>}
                   </div>
                 </div>
 
@@ -404,35 +404,35 @@ const BookingForm = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Booking Category *</label>
-                    <select data-testid="booking-type-select" name="booking_type" value={formData.booking_type} onChange={handleChange} className="w-full h-12 px-4 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]">
+                    <label htmlFor="booking-type" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Booking Category *</label>
+                    <select id="booking-type" data-testid="booking-type-select" name="booking_type" value={formData.booking_type} onChange={handleChange} className="w-full h-12 px-4 rounded-xl border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]">
                       <option value="faculty">Faculty Member / Academic</option>
                       <option value="club">Student Club / Professional Chapter</option>
                       <option value="other">External / Other Special Event</option>
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">
+                    <label htmlFor="faculty-name" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">
                       {formData.booking_type === "faculty" ? "Faculty Name *" : formData.booking_type === "club" ? "Club / Society Name *" : "Applicant Name *"}
                     </label>
-                    <input data-testid="faculty-name-input" type="text" name="faculty_name" value={formData.faculty_name} onChange={handleChange} className={`w-full h-12 px-4 rounded-xl border ${errors.faculty_name ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
-                    {errors.faculty_name && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.faculty_name}</p>}
+                    <input id="faculty-name" data-testid="faculty-name-input" type="text" name="faculty_name" maxLength={120} value={formData.faculty_name} onChange={handleChange} aria-invalid={!!errors.faculty_name} className={`w-full h-12 px-4 rounded-xl border ${errors.faculty_name ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                    {errors.faculty_name && <p role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.faculty_name}</p>}
                   </div>
                 </div>
 
                 {formData.booking_type === "other" && (
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Please Specify Event Details *</label>
-                    <input data-testid="other-specification-input" type="text" name="other_specification" value={formData.other_specification} onChange={handleChange} className={`w-full h-12 px-4 rounded-xl border ${errors.other_specification ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
-                    {errors.other_specification && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.other_specification}</p>}
+                    <label htmlFor="other-specification" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Please Specify Event Details *</label>
+                    <input id="other-specification" data-testid="other-specification-input" type="text" name="other_specification" maxLength={250} value={formData.other_specification} onChange={handleChange} aria-invalid={!!errors.other_specification} className={`w-full h-12 px-4 rounded-xl border ${errors.other_specification ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                    {errors.other_specification && <p role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.other_specification}</p>}
                   </div>
                 )}
 
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Academic Department / Cell *</label>
-                  <input data-testid="department-input" list="departments-list" type="text" name="department" value={formData.department} onChange={handleChange} className={`w-full h-12 px-4 rounded-xl border ${errors.department ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                  <label htmlFor="department" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Academic Department / Cell *</label>
+                  <input id="department" data-testid="department-input" list="departments-list" type="text" name="department" maxLength={120} value={formData.department} onChange={handleChange} aria-invalid={!!errors.department} className={`w-full h-12 px-4 rounded-xl border ${errors.department ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
                   <datalist id="departments-list">{DEPARTMENTS.map(d => <option key={d} value={d} />)}</datalist>
-                  {errors.department && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.department}</p>}
+                  {errors.department && <p role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.department}</p>}
                 </div>
               </div>
 
@@ -447,22 +447,22 @@ const BookingForm = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Mobile Number *</label>
-                    <input data-testid="mobile-input" type="tel" name="mobile" value={formData.mobile} onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 10); setFormData(prev => ({ ...prev, mobile: v })); }} className={`w-full h-12 px-4 rounded-xl border ${errors.mobile ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
-                    {errors.mobile && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.mobile}</p>}
+                    <label htmlFor="booking-mobile" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Mobile Number *</label>
+                    <input id="booking-mobile" data-testid="mobile-input" type="tel" name="mobile" value={formData.mobile} onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 10); setFormData(prev => ({ ...prev, mobile: v })); }} aria-invalid={!!errors.mobile} className={`w-full h-12 px-4 rounded-xl border ${errors.mobile ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                    {errors.mobile && <p role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.mobile}</p>}
                   </div>
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Email Address *</label>
-                    <input data-testid="email-input" type="email" name="email" value={formData.email} onChange={handleChange} placeholder="e.g. name@gmail.com" autoComplete="email" className={`w-full h-12 px-4 rounded-xl border ${errors.email ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                    <label htmlFor="booking-email" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Email Address *</label>
+                    <input id="booking-email" data-testid="email-input" type="email" name="email" value={formData.email} onChange={handleChange} placeholder="e.g. name@gmail.com" autoComplete="email" aria-invalid={!!errors.email} className={`w-full h-12 px-4 rounded-xl border ${errors.email ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
                     <p className="text-[11px] text-slate-500 mt-1">Double-check spelling — confirmation &amp; approval emails are sent here.</p>
-                    {errors.email && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.email}</p>}
+                    {errors.email && <p role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.email}</p>}
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Detailed Purpose of Booking *</label>
-                  <textarea data-testid="purpose-textarea" name="purpose" rows={4} value={formData.purpose} onChange={handleChange} className={`w-full p-4 rounded-xl border ${errors.purpose ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
-                  {errors.purpose && <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.purpose}</p>}
+                  <label htmlFor="booking-purpose" className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 block">Detailed Purpose of Booking *</label>
+                  <textarea id="booking-purpose" data-testid="purpose-textarea" name="purpose" rows={4} maxLength={1000} value={formData.purpose} onChange={handleChange} aria-invalid={!!errors.purpose} className={`w-full p-4 rounded-xl border ${errors.purpose ? "border-red-500 bg-red-50/50" : "border-slate-200"} text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#C41E24]`} />
+                  {errors.purpose && <p role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium"><ShieldAlert size={13} /> {errors.purpose}</p>}
                 </div>
               </div>
 

@@ -261,7 +261,16 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
       toast.success("Booking record deleted successfully");
       fetchBookings();
     } catch (error) {
-      toast.error("Failed to delete booking");
+      if (error.response?.status === 401) {
+        localStorage.removeItem("admin_token");
+        localStorage.removeItem("admin_email");
+        localStorage.removeItem("admin_name");
+        if (setIsAuthenticated) setIsAuthenticated(false);
+        toast.error("Session expired. Please sign in again.");
+        navigate("/admin/login");
+        return;
+      }
+      toast.error(error.response?.data?.detail || "Failed to delete booking");
       console.error(error);
     }
   };
@@ -270,7 +279,8 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
     try {
       const response = await axios.get(`${API}/bookings/export`, {
         headers: { Authorization: `Bearer ${token}` },
-        responseType: "blob"
+        responseType: "blob",
+        timeout: 20000,
       });
 
       const url = window.URL.createObjectURL(new Blob([response.data]));
@@ -284,6 +294,15 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
 
       toast.success("Excel report exported successfully");
     } catch (error) {
+      if (error.response?.status === 401) {
+        localStorage.removeItem("admin_token");
+        localStorage.removeItem("admin_email");
+        localStorage.removeItem("admin_name");
+        if (setIsAuthenticated) setIsAuthenticated(false);
+        toast.error("Session expired. Please sign in again.");
+        navigate("/admin/login");
+        return;
+      }
       toast.error("Failed to export bookings");
       console.error(error);
     }
@@ -510,6 +529,14 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
       name: name.replace(" Seminar Hall", "").replace(" Hall", ""),
       bookings: counts[name],
     }));
+  }, [bookings]);
+
+  const availableHalls = useMemo(() => {
+    const unique = new Set(["CITP Hall"]);
+    bookings.forEach((b) => {
+      if (b.hall_name) unique.add(b.hall_name);
+    });
+    return Array.from(unique);
   }, [bookings]);
 
   const filteredBookings = useMemo(() => {
@@ -803,10 +830,11 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
                 className="h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#C41E24]"
               >
                 <option value="all">All Halls</option>
-                <option value="CITP Hall">CITP Hall</option>
-                <option value="Main Auditorium">Main Auditorium</option>
-                <option value="Computer Dept Seminar Hall">Computer Dept Hall</option>
-                <option value="Mechanical Dept Seminar Hall">Mechanical Dept Hall</option>
+                {availableHalls.map((hall) => (
+                  <option key={hall} value={hall}>
+                    {hall}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -923,6 +951,7 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               data-testid={`view-btn-${b.id}`}
+                              aria-label={`View booking ${b.booking_ref_id}`}
                               onClick={() => {
                                 setSelectedBooking(b);
                                 setModalRejectOpen(false);
@@ -939,6 +968,7 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
                               <>
                                 <button
                                   data-testid={`approve-btn-${b.id}`}
+                                  aria-label={`Approve booking ${b.booking_ref_id}`}
                                   disabled={isUpdating}
                                   onClick={() => handleApprove(b)}
                                   className="p-2 rounded-lg bg-green-50 text-[#1E8E3E] hover:bg-green-100 transition-colors disabled:opacity-50"
@@ -948,6 +978,7 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
                                 </button>
                                 <button
                                   data-testid={`reject-btn-${b.id}`}
+                                  aria-label={`Reject booking ${b.booking_ref_id}`}
                                   disabled={isUpdating}
                                   onClick={() => openRejectDialog(b)}
                                   className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
@@ -960,6 +991,7 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
 
                             <button
                               data-testid={`print-btn-${b.id}`}
+                              aria-label={`Print slip for booking ${b.booking_ref_id}`}
                               onClick={() => handlePrint(b)}
                               className="p-2 rounded-lg bg-slate-100 text-[#1B2A55] hover:bg-slate-200 transition-colors"
                               title="Print Official Slip"
@@ -969,6 +1001,7 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
 
                             <button
                               data-testid={`delete-btn-${b.id}`}
+                              aria-label={`Delete booking ${b.booking_ref_id}`}
                               onClick={() => handleDelete(b.id)}
                               className="p-2 rounded-lg bg-slate-100 text-red-600 hover:bg-red-50 transition-colors"
                               title="Delete Record"
@@ -1185,6 +1218,7 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
                     <textarea
                       data-testid="modal-rejection-reason-input"
                       rows={3}
+                      maxLength={500}
                       value={modalRejectionReason}
                       onChange={(e) => {
                         setModalRejectionReason(e.target.value);
@@ -1304,6 +1338,7 @@ const AdminDashboard = ({ setIsAuthenticated }) => {
                 <textarea
                   data-testid="rejection-reason-input"
                   rows={3}
+                  maxLength={500}
                   value={rejectionReason}
                   onChange={(e) => {
                     setRejectionReason(e.target.value);

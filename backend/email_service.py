@@ -580,50 +580,69 @@ def _send_via_resend_sync(
         "idempotency_key": f"hallbooking-{booking_uid}-{event_type}-attempt-{attempt}"
     }
 
-    try:
-        resend.api_key = config["api_key"]
-        response = resend.Emails.send(params, options=options)
-        provider_id = response.get("id") if isinstance(response, dict) else getattr(response, "id", None)
-        logger.info(
-            "Resend email sent (%s) to %s for booking %s (provider_id=%s)",
-            event_type,
-            to_email,
-            booking_uid,
-            provider_id,
-        )
-        return {
-            "type": event_type,
-            "status": "sent",
-            "recipient": to_email,
-            "subject": subject,
-            "provider": "resend",
-            "provider_id": provider_id,
-            "attempts": attempt,
-            "sent_at": _utc_now_iso(),
-            "last_attempt_at": attempt_ts,
-            "error": None,
-        }
-    except Exception as exc:
-        err_msg = str(exc)
-        logger.error(
-            "Resend email failed (%s) for booking %s to %s: %s",
-            event_type,
-            booking_uid,
-            to_email,
-            err_msg,
-        )
-        return {
-            "type": event_type,
-            "status": "failed",
-            "recipient": to_email,
-            "subject": subject,
-            "provider": "resend",
-            "provider_id": None,
-            "attempts": attempt,
-            "sent_at": None,
-            "last_attempt_at": attempt_ts,
-            "error": err_msg,
-        }
+    max_transient_attempts = 2
+    err_msg = "Unknown Resend error"
+
+    for try_num in range(1, max_transient_attempts + 1):
+        try:
+            resend.api_key = config["api_key"]
+            response = resend.Emails.send(params, options=options)
+            provider_id = response.get("id") if isinstance(response, dict) else getattr(response, "id", None)
+            logger.info(
+                "Resend email sent (%s) to %s for booking %s (provider_id=%s, try=%d)",
+                event_type,
+                to_email,
+                booking_uid,
+                provider_id,
+                try_num,
+            )
+            return {
+                "type": event_type,
+                "status": "sent",
+                "recipient": to_email,
+                "subject": subject,
+                "provider": "resend",
+                "provider_id": provider_id,
+                "attempts": attempt,
+                "sent_at": _utc_now_iso(),
+                "last_attempt_at": attempt_ts,
+                "error": None,
+            }
+        except (requests.ConnectionError, requests.Timeout, ConnectionError, TimeoutError, OSError) as exc:
+            err_msg = str(exc)
+            if try_num < max_transient_attempts:
+                logger.warning(
+                    "Resend transient network error (%s) for booking %s; retrying with same idempotency key: %s",
+                    event_type,
+                    booking_uid,
+                    err_msg,
+                )
+                time.sleep(0.5)
+                continue
+            break
+        except Exception as exc:
+            err_msg = str(exc)
+            break
+
+    logger.error(
+        "Resend email failed (%s) for booking %s to %s: %s",
+        event_type,
+        booking_uid,
+        to_email,
+        err_msg,
+    )
+    return {
+        "type": event_type,
+        "status": "failed",
+        "recipient": to_email,
+        "subject": subject,
+        "provider": "resend",
+        "provider_id": None,
+        "attempts": attempt,
+        "sent_at": None,
+        "last_attempt_at": attempt_ts,
+        "error": err_msg,
+    }
 
 
 def _send_via_smtp_sync(

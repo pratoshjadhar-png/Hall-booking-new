@@ -1,4 +1,3 @@
-import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Calendar,
@@ -21,33 +20,9 @@ import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { HALLS } from "@/lib/hallsData";
-import axios from "axios";
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
-const API = `${BACKEND_URL}/api`;
 
 const Home = () => {
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ totalBookings: 24, todaySlots: 3 });
-
-  useEffect(() => {
-    // Fetch today's bookings count for social proof
-    const fetchQuickStats = async () => {
-      try {
-        const todayStr = new Date().toISOString().split("T")[0];
-        const res = await axios.get(`${API}/bookings/availability?date=${todayStr}`);
-        if (res.data && res.data.booked_slots) {
-          setStats(prev => ({
-            ...prev,
-            todaySlots: Math.max(1, 4 - res.data.booked_slots.length)
-          }));
-        }
-      } catch (e) {
-        // Fallback gracefully
-      }
-    };
-    fetchQuickStats();
-  }, []);
 
   return (
     <div className="min-h-screen bg-[#FDF8F2] flex flex-col selection:bg-[#C41E24] selection:text-white">
@@ -110,7 +85,7 @@ const Home = () => {
                 ॥ ज्ञानम् सकलजनहिताय ॥
               </p>
               <p className="text-base sm:text-lg text-slate-200 font-light max-w-2xl mx-auto leading-relaxed">
-                Reserve CITP Hall, Auditoriums, and departmental seminar halls for lectures, workshops, club events, and guest seminars with real-time schedule tracking.
+                Reserve CITP Hall for lectures, workshops, club events, and guest seminars with real-time schedule tracking.
               </p>
             </motion.div>
 

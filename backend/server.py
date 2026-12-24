@@ -1,7 +1,7 @@
 from collections import defaultdict
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Header, Body, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -50,10 +50,18 @@ client = AsyncIOMotorClient(mongo_url, **client_kwargs)
 db = client[os.environ["DB_NAME"]]
 
 # JWT and Password
-JWT_SECRET = os.environ.get("JWT_SECRET", "your-secret-key-change-in-production")
+_DEFAULT_JWT_SECRET = "your-secret-key-change-in-production"
+JWT_SECRET = os.environ.get("JWT_SECRET", _DEFAULT_JWT_SECRET)
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_HOURS = int(os.environ.get("JWT_EXPIRE_HOURS", "24"))
 IST_TZ = timezone(timedelta(hours=5, minutes=30))
+
+# Configure logging early so startup checks log properly
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 # Lightweight in-memory sliding-window rate limiter for sensitive endpoints
 _RATE_LIMIT_BUCKETS: Dict[str, List[float]] = defaultdict(list)
@@ -61,6 +69,10 @@ _RATE_LIMIT_BUCKETS: Dict[str, List[float]] = defaultdict(list)
 # Create the main app with lifespan handler to ensure indexes and close MongoDB cleanly
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if JWT_SECRET == _DEFAULT_JWT_SECRET or len(JWT_SECRET) < 16:
+        logger.warning(
+            "JWT_SECRET is using a weak or default value. Set a strong random JWT_SECRET in production."
+        )
     try:
         await db.admins.create_index("email", unique=True)
         await db.bookings.create_index("id", unique=True)
@@ -74,6 +86,24 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, exc: Exception):
+    logger.exception("Unhandled server exception: %s", exc)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error. Please try again later."},
+    )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
@@ -101,6 +131,8 @@ class AdminCreate(BaseModel):
         text = value.strip()
         if not text:
             raise ValueError("name is required and cannot be empty")
+        if len(text) > 120:
+            raise ValueError("name must be 120 characters or fewer")
         return text
 
 
@@ -140,6 +172,15 @@ class BookingCreate(BaseModel):
         text = str(value or "").strip()
         if not text:
             raise ValueError(f"{info.field_name} is required and cannot be empty")
+        max_lengths = {
+            "hall_name": 100,
+            "purpose": 1000,
+            "department": 120,
+            "faculty_name": 120,
+        }
+        max_len = max_lengths.get(info.field_name, 500)
+        if len(text) > max_len:
+            raise ValueError(f"{info.field_name} must be {max_len} characters or fewer")
         return text
 
     @field_validator("date")
@@ -185,6 +226,8 @@ class BookingCreate(BaseModel):
         if value is None:
             return None
         text = str(value).strip()
+        if len(text) > 250:
+            raise ValueError("other_specification must be 250 characters or fewer")
         return text or None
 
     @model_validator(mode="after")
@@ -227,6 +270,16 @@ class BookingStatusUpdate(BaseModel):
     status: str  # "approved" or "rejected" (case-insensitive)
     rejection_reason: Optional[str] = None
 
+    @field_validator("rejection_reason", mode="before")
+    @classmethod
+    def validate_rejection_reason(cls, value: Any) -> Optional[str]:
+        if value is None:
+            return None
+        text = str(value).strip()
+        if len(text) > 500:
+            raise ValueError("rejection_reason must be 500 characters or fewer")
+        return text or None
+
 
 class EmailRetryRequest(BaseModel):
     notification_type: Optional[str] = None  # "submitted" | "approved" | "rejected"
@@ -244,6 +297,78 @@ class BookingUpdate(BaseModel):
     other_specification: Optional[str] = None
     mobile: Optional[str] = None
     email: Optional[EmailStr] = None
+
+    @field_validator("hall_name", "purpose", "department", "faculty_name", mode="before")
+    @classmethod
+    def validate_non_empty_if_provided(cls, value: Any, info) -> Optional[str]:
+        if value is None:
+            return None
+        text = str(value).strip()
+        if not text:
+            raise ValueError(f"{info.field_name} cannot be empty")
+        max_lengths = {
+            "hall_name": 100,
+            "purpose": 1000,
+            "department": 120,
+            "faculty_name": 120,
+        }
+        max_len = max_lengths.get(info.field_name, 500)
+        if len(text) > max_len:
+            raise ValueError(f"{info.field_name} must be {max_len} characters or fewer")
+        return text
+
+    @field_validator("date")
+    @classmethod
+    def validate_optional_date(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        text = value.strip()
+        try:
+            datetime.strptime(text, "%Y-%m-%d").date()
+        except ValueError as exc:
+            raise ValueError("date must be in YYYY-MM-DD format") from exc
+        return text
+
+    @field_validator("time_from", "time_to")
+    @classmethod
+    def validate_optional_time(cls, value: Optional[str], info) -> Optional[str]:
+        if value is None:
+            return None
+        text = value.strip()
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", text):
+            raise ValueError(f"{info.field_name} must be in HH:MM 24-hour format")
+        return text
+
+    @field_validator("booking_type")
+    @classmethod
+    def validate_optional_booking_type(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        normalized = value.strip().lower()
+        if normalized not in {"faculty", "club", "other"}:
+            raise ValueError("booking_type must be one of: faculty, club, other")
+        return normalized
+
+    @field_validator("mobile")
+    @classmethod
+    def validate_optional_mobile(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        raw = value.strip()
+        digits = re.sub(r"[\s\-\+\(\)]", "", raw)
+        if not re.fullmatch(r"\d{10,15}", digits):
+            raise ValueError("mobile must be a valid 10 to 15 digit phone number")
+        return raw
+
+    @field_validator("other_specification", mode="before")
+    @classmethod
+    def validate_optional_spec(cls, value: Any) -> Optional[str]:
+        if value is None:
+            return None
+        text = str(value).strip()
+        if len(text) > 250:
+            raise ValueError("other_specification must be 250 characters or fewer")
+        return text or None
 
 
 # Auth Helpers
@@ -386,6 +511,24 @@ def _redact_booking_for_status_check(doc: Dict[str, Any]) -> Dict[str, Any]:
     ):
         safe_doc[field] = None
     return safe_doc
+
+
+def _sanitize_excel_cell(value: Any) -> Any:
+    """Neutralize Excel formula injection prefixes on user-supplied text values."""
+    if not isinstance(value, str):
+        return value
+    if value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
+def _validate_date_query(date_str: str) -> str:
+    text = date_str.strip()
+    try:
+        datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="date must be in YYYY-MM-DD format") from exc
+    return text
 
 
 def _email_tracking_patch(notification_type: str, delivery: Dict[str, Any]) -> Dict[str, Any]:
@@ -534,7 +677,28 @@ async def create_booking(request: Request, booking: BookingCreate):
     }
 
     # Save booking FIRST so email failure can never create duplicates
+    created_at_iso = booking_doc["created_at"]
     await db.bookings.insert_one(booking_doc)
+
+    # Race-condition safeguard: verify no earlier overlapping active booking won concurrently
+    race_conflict = await db.bookings.find_one(
+        {
+            "id": {"$ne": booking_id},
+            "hall_name": booking.hall_name,
+            "date": booking.date,
+            "time_from": {"$lt": booking.time_to},
+            "time_to": {"$gt": booking.time_from},
+            "status": {"$in": ACTIVE_BOOKING_STATUSES},
+            "$or": [
+                {"created_at": {"$lt": created_at_iso}},
+                {"created_at": created_at_iso, "id": {"$lt": booking_id}},
+            ],
+        },
+        {"_id": 0, "id": 1},
+    )
+    if race_conflict:
+        await db.bookings.delete_one({"id": booking_id})
+        raise HTTPException(status_code=409, detail="Time slot already booked")
 
     # Dispatch submission email after DB write and persist delivery metadata
     delivery = await send_booking_confirmation(booking_doc, attempt=1)
@@ -559,7 +723,7 @@ async def get_bookings(
         normalized = status.strip().lower()
         query["status"] = {"$in": [normalized, normalized.upper()]}
     if date:
-        query["date"] = date
+        query["date"] = _validate_date_query(date)
 
     bookings = await db.bookings.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
     admin = await get_optional_admin(authorization)
@@ -593,12 +757,13 @@ async def check_booking_status(
 
 @api_router.get("/bookings/availability")
 async def get_availability(date: str):
+    valid_date = _validate_date_query(date)
     bookings = await db.bookings.find(
-        {"date": date, "status": {"$in": ACTIVE_BOOKING_STATUSES}},
+        {"date": valid_date, "status": {"$in": ACTIVE_BOOKING_STATUSES}},
         {"_id": 0, "time_from": 1, "time_to": 1, "status": 1},
     ).to_list(100)
 
-    return {"date": date, "booked_slots": bookings}
+    return {"date": valid_date, "booked_slots": bookings}
 
 
 @api_router.patch("/bookings/{booking_id}/status", response_model=BookingResponse)
@@ -685,6 +850,46 @@ async def update_booking_status(
             status_code=409,
             detail="Booking status changed concurrently. Please refresh and try again.",
         )
+
+    # Post-update race safeguard for concurrent approvals on standalone or replica MongoDB
+    if target_status == "approved":
+        race_conflict = await db.bookings.find_one(
+            {
+                "id": {"$ne": booking_id},
+                "hall_name": existing["hall_name"],
+                "date": existing["date"],
+                "status": {"$in": APPROVED_BOOKING_STATUSES},
+                "time_from": {"$lt": existing["time_to"]},
+                "time_to": {"$gt": existing["time_from"]},
+                "$or": [
+                    {"approved_at": {"$lt": now_iso}},
+                    {"approved_at": now_iso, "id": {"$lt": booking_id}},
+                ],
+            },
+            {"_id": 0, "booking_ref_id": 1, "time_from": 1, "time_to": 1},
+        )
+        if race_conflict:
+            await db.bookings.update_one(
+                {"id": booking_id},
+                {
+                    "$set": {
+                        "status": existing["status"],
+                        "approved_at": existing.get("approved_at"),
+                        "approved_by": existing.get("approved_by"),
+                        "rejected_at": existing.get("rejected_at"),
+                        "rejected_by": existing.get("rejected_by"),
+                        "rejection_reason": existing.get("rejection_reason"),
+                    }
+                },
+            )
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Cannot approve: conflicts with existing approved booking "
+                    f"#{race_conflict.get('booking_ref_id', '')} "
+                    f"({race_conflict.get('time_from')} - {race_conflict.get('time_to')})."
+                ),
+            )
 
     existing_notifications = existing.get("email_notifications") or {}
     prev_attempts = int((existing_notifications.get(target_status) or {}).get("attempts") or 0)
@@ -773,10 +978,32 @@ async def update_booking(
     if not existing:
         raise HTTPException(status_code=404, detail="Booking not found")
 
+    new_hall = update_data.get("hall_name", existing.get("hall_name"))
+    new_date = update_data.get("date", existing.get("date"))
     new_time_from = update_data.get("time_from", existing.get("time_from"))
     new_time_to = update_data.get("time_to", existing.get("time_to"))
     if new_time_from and new_time_to and new_time_from >= new_time_to:
         raise HTTPException(status_code=400, detail="time_to must be later than time_from")
+
+    slot_changed = any(k in update_data for k in ("hall_name", "date", "time_from", "time_to"))
+    existing_active = str(existing.get("status") or "").strip().lower() in ("pending", "approved")
+    if slot_changed and existing_active:
+        conflict = await db.bookings.find_one(
+            {
+                "id": {"$ne": booking_id},
+                "hall_name": new_hall,
+                "date": new_date,
+                "status": {"$in": ACTIVE_BOOKING_STATUSES},
+                "time_from": {"$lt": new_time_to},
+                "time_to": {"$gt": new_time_from},
+            },
+            {"_id": 0, "booking_ref_id": 1},
+        )
+        if conflict:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Updated time slot conflicts with booking #{conflict.get('booking_ref_id', '')}.",
+            )
 
     await db.bookings.update_one(
         {"id": booking_id},
@@ -835,22 +1062,26 @@ async def export_bookings(admin=Depends(get_current_admin)):
         cell.alignment = header_alignment
 
     for row, booking in enumerate(bookings, 2):
-        ws.cell(row=row, column=1, value=booking.get("id", ""))
-        ws.cell(row=row, column=2, value=booking.get("hall_name", ""))
-        ws.cell(row=row, column=3, value=booking.get("date", ""))
-        ws.cell(row=row, column=4, value=booking.get("time_from", ""))
-        ws.cell(row=row, column=5, value=booking.get("time_to", ""))
-        ws.cell(row=row, column=6, value=booking.get("booking_type", ""))
-        ws.cell(row=row, column=7, value=booking.get("faculty_name", ""))
-        ws.cell(row=row, column=8, value=booking.get("other_specification", ""))
-        ws.cell(row=row, column=9, value=booking.get("department", ""))
-        ws.cell(row=row, column=10, value=booking.get("purpose", ""))
-        ws.cell(row=row, column=11, value=booking.get("email", ""))
-        ws.cell(row=row, column=12, value=booking.get("mobile", ""))
-        ws.cell(row=row, column=13, value=booking.get("status", ""))
-        ws.cell(row=row, column=14, value=booking.get("created_at", ""))
-        ws.cell(row=row, column=15, value=booking.get("rejection_reason", "") or "")
-        ws.cell(row=row, column=16, value=booking.get("last_email_status", "") or "")
+        values = [
+            booking.get("id", ""),
+            booking.get("hall_name", ""),
+            booking.get("date", ""),
+            booking.get("time_from", ""),
+            booking.get("time_to", ""),
+            booking.get("booking_type", ""),
+            booking.get("faculty_name", ""),
+            booking.get("other_specification", ""),
+            booking.get("department", ""),
+            booking.get("purpose", ""),
+            booking.get("email", ""),
+            booking.get("mobile", ""),
+            booking.get("status", ""),
+            booking.get("created_at", ""),
+            booking.get("rejection_reason", "") or "",
+            booking.get("last_email_status", "") or "",
+        ]
+        for col, val in enumerate(values, 1):
+            ws.cell(row=row, column=col, value=_sanitize_excel_cell(val))
 
     for col in range(1, len(headers) + 1):
         ws.column_dimensions[get_column_letter(col)].width = 18
@@ -881,10 +1112,3 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-)
-logger = logging.getLogger(__name__)

@@ -15,6 +15,7 @@ import {
   MapPin,
   Flame
 } from "lucide-react";
+import { toast } from "sonner";
 import axios from "axios";
 import {
   format,
@@ -45,14 +46,18 @@ const AvailabilityCalendar = () => {
   const [allBookings, setAllBookings] = useState([]);
   const [selectedDateBookings, setSelectedDateBookings] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState("");
 
   const fetchAllBookings = useCallback(async () => {
     setLoading(true);
+    setFetchError("");
     try {
-      const response = await axios.get(`${API}/bookings`);
+      const response = await axios.get(`${API}/bookings`, { timeout: 15000 });
       setAllBookings(response.data);
     } catch (error) {
       console.error("Error fetching bookings:", error);
+      setFetchError("Unable to load live schedule right now. Please try again.");
+      toast.error("Failed to load hall availability.");
     } finally {
       setLoading(false);
     }
@@ -60,7 +65,7 @@ const AvailabilityCalendar = () => {
 
   useEffect(() => {
     fetchAllBookings();
-  }, [fetchAllBookings, currentMonth]);
+  }, [fetchAllBookings]);
 
   const filterBookingsForSelectedDate = useCallback(() => {
     const dateStr = format(selectedDate, "yyyy-MM-dd");
@@ -249,6 +254,24 @@ const AvailabilityCalendar = () => {
         </div>
 
         {/* ── Two Column Calendar Layout ── */}
+        {fetchError && (
+          <div
+            role="alert"
+            className="mb-6 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm flex items-center justify-between gap-3"
+          >
+            <span className="flex items-center gap-2">
+              <AlertCircle size={16} className="shrink-0" />
+              <span>{fetchError}</span>
+            </span>
+            <button
+              type="button"
+              onClick={fetchAllBookings}
+              className="px-3 py-1.5 rounded-lg bg-[#C41E24] text-white text-xs font-semibold hover:bg-[#8F1418]"
+            >
+              Retry
+            </button>
+          </div>
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Left: Interactive Calendar (7 Cols) */}
           <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-200 shadow-md p-6 sm:p-8">
